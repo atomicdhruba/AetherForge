@@ -418,24 +418,24 @@ function SessionsTab({
   return (
     <div className="flex h-full flex-col">
       <div className="space-y-2 border-b border-slate-200 p-2.5 dark:border-zinc-800">
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={onCreateStandaloneChat}
-            className="af-btn-accent flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold shadow-sm transition"
-            title="Start a conversation without attaching any folder"
-          >
-            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">New Chat</span>
-          </button>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onCreateProject}
-            className="flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+            className="af-btn-accent flex h-8 flex-[1.35] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold shadow-sm transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
             title="Pick a folder in your OS file manager to open a project"
           >
             <FolderPlus className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">New Project</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCreateStandaloneChat}
+            className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+            title="Start a conversation without attaching any folder"
+          >
+            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">New Chat</span>
           </button>
         </div>
 
@@ -515,7 +515,7 @@ function SessionsTab({
           groupedBuckets.length === 0 &&
           otherSessions.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-slate-500 dark:text-zinc-400">
-            No conversations yet. Start a chat or open a folder.
+            No conversations yet. Open a project folder or start a chat.
           </div>
         ) : (
           <>

@@ -324,24 +324,24 @@ export function AgentCanvas(props: AgentCanvasProps) {
               </div>
               {!session && !props.workspacePath && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  {props.onCreateStandaloneChat && (
-                    <button
-                      type="button"
-                      onClick={props.onCreateStandaloneChat}
-                      className="af-btn-accent inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors"
-                    >
-                      <MessageSquarePlus className="h-3.5 w-3.5" />
-                      <span>New Chat (No Folder)</span>
-                    </button>
-                  )}
                   {props.onOpenProjectFolder && (
                     <button
                       type="button"
                       onClick={props.onOpenProjectFolder}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      className="af-btn-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
                     >
-                      <FolderOpen className="h-3.5 w-3.5 text-amber-500" />
+                      <FolderOpen className="h-3.5 w-3.5" />
                       <span>Open Project Folder</span>
+                    </button>
+                  )}
+                  {props.onCreateStandaloneChat && (
+                    <button
+                      type="button"
+                      onClick={props.onCreateStandaloneChat}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                    >
+                      <MessageSquarePlus className="h-3.5 w-3.5" />
+                      <span>New Chat (No Folder)</span>
                     </button>
                   )}
                 </div>
