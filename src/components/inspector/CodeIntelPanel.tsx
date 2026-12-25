@@ -6,7 +6,6 @@ import {
   FileCode2,
   RefreshCw,
   Search,
-  Sparkles,
 } from "lucide-react";
 import type {
   EmbeddingChunkHit,
@@ -255,7 +254,7 @@ export function CodeIntelPanel({
               <p className="rounded-lg border border-dashed border-slate-300 p-3 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
                 {loadingMap
                   ? "Parsing workspace AST with tree-sitter…"
-                  : "No symbols found yet. Click refresh to build the RepoMap."}
+                  : "No symbols yet. Refresh to build the repo map."}
               </p>
             ) : (
               <div className="space-y-1">
@@ -294,7 +293,7 @@ export function CodeIntelPanel({
         {subView === "lsp" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                 Language Servers
               </span>
               <button
@@ -311,7 +310,7 @@ export function CodeIntelPanel({
 
             {lspServers.length === 0 ? (
               <p className="text-[11px] text-slate-400 dark:text-zinc-500">
-                No LSP servers active yet. Edit/save a Rust, TS/JS, or Python file to initialize.
+                No LSP servers active. Edit or save a Rust, TS/JS, or Python file to start.
               </p>
             ) : (
               <div className="space-y-1.5">
@@ -387,7 +386,7 @@ export function CodeIntelPanel({
                             isErr ? "text-rose-400 font-semibold" : "text-amber-400 font-semibold"
                           }
                         >
-                          {d.severity.toUpperCase()}
+                          {d.severity}
                           {d.code ? ` ${d.code}` : ""}
                         </span>
                         <span className="text-slate-400">
@@ -409,9 +408,9 @@ export function CodeIntelPanel({
           <div className="space-y-3">
             <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Semantic Index</span>
+                <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                  <Database className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Semantic index</span>
                 </span>
                 <span className="font-mono text-[10px] text-slate-400">
                   {ragStatus

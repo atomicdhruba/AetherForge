@@ -55,7 +55,7 @@ export function CommandPalette({
       onMouseDown={onClose}
     >
       <div
-        className="flex w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+        className="flex w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-slate-200 px-3.5 py-2.5 dark:border-zinc-800">
@@ -87,7 +87,7 @@ export function CommandPalette({
                 runItem(filtered[activeIdx]);
               }
             }}
-            placeholder="Type a command, jump to a session, file, or action…"
+            placeholder="Search commands, sessions, or files"
             className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
           />
           <button
@@ -104,7 +104,7 @@ export function CommandPalette({
         <div className="max-h-[55vh] overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center text-xs text-slate-400 dark:text-zinc-500">
-              No matching commands or files.
+              No matching commands or files
             </p>
           ) : (
             filtered.map((item, idx) => (
@@ -120,7 +120,7 @@ export function CommandPalette({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-wide text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
                     {item.group}
                   </span>
                   <span className="truncate font-medium">{item.label}</span>

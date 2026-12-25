@@ -94,19 +94,19 @@ export function DiffViewer({
             {diff.path || filePath || "diff"}
           </span>
           {diff.isNew && (
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-emerald-600 dark:text-emerald-400">
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-emerald-600 dark:text-emerald-400">
               new
             </span>
           )}
           {diff.isDeleted && (
-            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-rose-600 dark:text-rose-400">
+            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-rose-600 dark:text-rose-400">
               deleted
             </span>
           )}
-          <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+          <span className="font-mono text-[10px] tabular-nums text-emerald-600 dark:text-emerald-400">
             +{diff.additions}
           </span>
-          <span className="font-mono text-[10px] text-rose-600 dark:text-rose-400">
+          <span className="font-mono text-[10px] tabular-nums text-rose-600 dark:text-rose-400">
             -{diff.deletions}
           </span>
         </div>

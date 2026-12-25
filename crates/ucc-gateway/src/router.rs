@@ -1392,6 +1392,77 @@ fn is_anthropic_native(platform: &str) -> bool {
 }
 
 /// Dispatches a non-streaming request directly across the built-in vault router.
+fn no_candidates_error(store: &UccStore, requested_model: &str) -> UccError {
+    let trimmed = requested_model.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let is_auto = trimmed.is_empty()
+        || lower == "auto"
+        || lower.starts_with("auto:")
+        || lower == "default"
+        || lower == "freellmapi-auto"
+        || lower == "opus"
+        || lower == "sonnet"
+        || lower == "haiku"
+        || lower == "fusion"
+        || lower.starts_with("claude");
+
+    let mut matched_providers: Vec<String> = Vec::new();
+    if !is_auto {
+        let colon_split = trimmed
+            .split_once(':')
+            .map(|(p, m)| (p.trim().to_ascii_lowercase(), m.trim().to_string()));
+        let slash_split = if colon_split.is_none() {
+            trimmed
+                .split_once('/')
+                .map(|(p, m)| (p.trim().to_ascii_lowercase(), m.trim().to_string()))
+        } else {
+            None
+        };
+
+        if let Ok(models) = store.list_vault_models() {
+            for m in models {
+                let mplat = m.platform.trim().to_ascii_lowercase();
+                let matches = if let Some((ref ep, ref em)) = colon_split {
+                    mplat == *ep && m.model_id.eq_ignore_ascii_case(em)
+                } else if m.model_id.eq_ignore_ascii_case(trimmed) {
+                    true
+                } else if let Some((ref ep, ref em)) = slash_split {
+                    mplat == *ep && m.model_id.eq_ignore_ascii_case(em)
+                } else {
+                    false
+                };
+                if matches && !matched_providers.contains(&mplat) {
+                    matched_providers.push(mplat);
+                }
+            }
+        }
+        if matched_providers.is_empty() {
+            if let Some((ep, _)) = colon_split {
+                if !ep.is_empty() {
+                    matched_providers.push(ep);
+                }
+            }
+        }
+    }
+
+    let message = if !matched_providers.is_empty() {
+        format!(
+            "API key required for '{}' (provider: {}). Open FreeLLM Hub to add an enabled API key before sending.",
+            trimmed,
+            matched_providers.join(", ")
+        )
+    } else {
+        "No enabled provider keys/models match this request. Open FreeLLM Hub to add or import keys."
+            .to_string()
+    };
+
+    UccError::Gateway {
+        status: Some(503),
+        code: Some("no_providers".to_string()),
+        message,
+    }
+}
+
 pub async fn dispatch_builtin_send(
     http: &reqwest::Client,
     store: &UccStore,
@@ -1401,11 +1472,7 @@ pub async fn dispatch_builtin_send(
 ) -> Result<AnthropicMessageResponse> {
     let candidates = resolve_candidates(store, &req.model, strategy, cooldowns)?;
     if candidates.is_empty() {
-        return Err(UccError::Gateway {
-            status: Some(503),
-            code: Some("no_providers".to_string()),
-            message: "No enabled provider keys/models match this request. Open FreeLLM Hub to add or import keys.".to_string(),
-        });
+        return Err(no_candidates_error(store, &req.model));
     }
 
     let mut scheduler = FallbackScheduler::new(candidates);
@@ -1549,11 +1616,7 @@ pub async fn dispatch_builtin_stream(
 ) -> Result<StreamMetaHeaders> {
     let candidates = resolve_candidates(store, &req.model, strategy, cooldowns)?;
     if candidates.is_empty() {
-        return Err(UccError::Gateway {
-            status: Some(503),
-            code: Some("no_providers".to_string()),
-            message: "No enabled provider keys/models match this request. Open FreeLLM Hub to add or import keys.".to_string(),
-        });
+        return Err(no_candidates_error(store, &req.model));
     }
 
     let mut scheduler = FallbackScheduler::new(candidates);
@@ -2763,5 +2826,109 @@ mod tests {
             gem_req["contents"][0]["parts"][0]["thoughtSignature"],
             "sig_abc_123"
         );
+    }
+
+    #[tokio::test]
+    async fn no_candidates_error_names_unkeyed_provider_and_falls_back_for_auto() {
+        let store = UccStore::open_in_memory().unwrap();
+        store
+            .upsert_vault_models(&[VaultModelInput {
+                platform: "nvidia".into(),
+                model_id: "meta/llama-3.1-405b-instruct".into(),
+                display_name: "Llama 405B".into(),
+                enabled: true,
+                priority: 1,
+                source: "catalog".into(),
+                ..Default::default()
+            }])
+            .unwrap();
+
+        let http = reqwest::Client::new();
+        let cooldowns = CooldownTracker::default();
+        let make_req = |model: &str| AnthropicMessageRequest {
+            model: model.into(),
+            max_tokens: Some(64),
+            messages: vec![AnthropicMessage {
+                role: "user".into(),
+                content: vec![ContentBlock::text("hi")],
+            }],
+            system: None,
+            temperature: None,
+            top_p: None,
+            top_k: None,
+            stream: false,
+            stop_sequences: None,
+            tools: None,
+            tool_choice: None,
+            thinking: None,
+            safeguards: None,
+        };
+
+        // Exact model ID with missing key names exact provider.
+        let err = dispatch_builtin_send(
+            &http,
+            &store,
+            &cooldowns,
+            &make_req("meta/llama-3.1-405b-instruct"),
+            RoutingStrategy::Priority,
+        )
+        .await
+        .unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("API key required for 'meta/llama-3.1-405b-instruct'"), "got: {msg}");
+        assert!(msg.contains("provider: nvidia"), "got: {msg}");
+
+        // Slash prefix form (`platform/model`) also names provider.
+        let err_slash = no_candidates_error(&store, "nvidia/meta/llama-3.1-405b-instruct");
+        assert!(err_slash.to_string().contains("provider: nvidia"));
+
+        // `auto` with zero enabled keys returns the generic FreeLLM Hub error.
+        let err_auto = dispatch_builtin_send(
+            &http,
+            &store,
+            &cooldowns,
+            &make_req("auto"),
+            RoutingStrategy::Priority,
+        )
+        .await
+        .unwrap_err();
+        assert!(err_auto
+            .to_string()
+            .contains("No enabled provider keys/models match this request"));
+
+        // Disabled keyless key row makes list_models_impl mark model & auto unavailable.
+        let store_k = UccStore::open_in_memory().unwrap();
+        store_k
+            .upsert_vault_key(UpsertVaultKeyRequest {
+                id: None,
+                platform: "ovh".into(),
+                label: Some("OVH disabled".into()),
+                api_key: None,
+                base_url: None,
+                enabled: Some(false),
+                priority: Some(1),
+            })
+            .unwrap();
+        store_k
+            .upsert_vault_models(&[VaultModelInput {
+                platform: "ovh".into(),
+                model_id: "ovh-test".into(),
+                display_name: "OVH Test".into(),
+                enabled: true,
+                priority: 1,
+                source: "catalog".into(),
+                ..Default::default()
+            }])
+            .unwrap();
+        let gw = crate::GatewayClient::with_store(
+            ucc_core::settings::default_gateway_config(),
+            store_k,
+        )
+        .unwrap();
+        let listed = gw.list_models_impl().await.unwrap();
+        assert_eq!(listed[0].id, "auto");
+        assert!(!listed[0].available);
+        assert_eq!(listed[1].id, "ovh-test");
+        assert!(!listed[1].available);
     }
 }

@@ -312,7 +312,7 @@ export function BottomTerminal({
       {/* Terminal Tab Header */}
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-2 select-none dark:border-zinc-800 dark:bg-zinc-900/70">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          <span className="mr-1 flex shrink-0 items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="mr-1 flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <TerminalSquare className="h-3.5 w-3.5 text-amber-400" />
             <span>Terminal</span>
           </span>

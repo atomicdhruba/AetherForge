@@ -371,8 +371,8 @@ function CheckpointsDiffsTab({
         </div>
         {previewDiagnostics.length > 0 && (
           <div className="max-h-32 shrink-0 space-y-1 overflow-y-auto border-t border-slate-200 bg-slate-100/90 p-2 font-mono text-[10px] dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="text-[9.5px] font-semibold uppercase tracking-wider text-amber-500">
-              LSP Diagnostics ({previewDiagnostics.length})
+            <div className="text-[10.5px] font-medium text-amber-500">
+              LSP diagnostics (<span className="tabular-nums">{previewDiagnostics.length}</span>)
             </div>
             {previewDiagnostics.map((d, i) => (
               <div
@@ -398,8 +398,8 @@ function CheckpointsDiffsTab({
       {gitDiffPreview && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-sky-500">
-              Git Diff {gitDiffPreview.staged ? "(staged)" : "(working)"}
+            <span className="text-[11px] font-medium text-sky-500">
+              Git diff {gitDiffPreview.staged ? "(staged)" : "(working)"}
             </span>
             <button
               type="button"
@@ -419,15 +419,14 @@ function CheckpointsDiffsTab({
 
       {/* Checkpoints Timeline */}
       <section className="space-y-2">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
           <History className="h-3.5 w-3.5 text-amber-400" />
-          <span>Checkpoints ({checkpoints.length})</span>
+          <span>Checkpoints (<span className="tabular-nums">{checkpoints.length}</span>)</span>
         </div>
 
         {checkpoints.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-300 p-3 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-            Turn-by-turn file snapshots appear here automatically before the agent edits files.
-            Click any file in Explorer to preview/edit it here.
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            Snapshots appear automatically before edits. Open any file in Explorer to preview or edit it.
           </p>
         ) : (
           <div className="space-y-1.5">
@@ -491,8 +490,8 @@ function CheckpointsDiffsTab({
 
       {activeDiff && (
         <div className="space-y-1.5">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            Snapshot Diff
+          <div className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+            Snapshot diff
           </div>
           <DiffViewer diff={activeDiff} maxHeightClass="max-h-96" />
         </div>

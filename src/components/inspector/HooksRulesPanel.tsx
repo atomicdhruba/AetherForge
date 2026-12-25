@@ -151,9 +151,9 @@ export function HooksRulesPanel({ hookLogs, onNotify }: HooksRulesPanelProps) {
       {/* Permission Rules */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Shield className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Permission Rules ({rules.length})</span>
+            <span>Permission rules ({rules.length})</span>
           </span>
           <button
             type="button"
@@ -244,7 +244,7 @@ export function HooksRulesPanel({ hookLogs, onNotify }: HooksRulesPanelProps) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`rounded px-1 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                      className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-semibold capitalize ${
                         r.action === "allow"
                           ? "bg-emerald-500/15 text-emerald-500"
                           : r.action === "deny"
@@ -280,9 +280,9 @@ export function HooksRulesPanel({ hookLogs, onNotify }: HooksRulesPanelProps) {
       {/* Hooks */}
       <section className="space-y-2 border-t border-slate-200 pt-3 dark:border-zinc-800">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Webhook className="h-3.5 w-3.5 text-amber-400" />
-            <span>Lifecycle Hooks ({hooks.length})</span>
+            <span>Lifecycle hooks ({hooks.length})</span>
           </span>
           <button
             type="button"
@@ -403,9 +403,9 @@ export function HooksRulesPanel({ hookLogs, onNotify }: HooksRulesPanelProps) {
       {/* Live Hook Execution History */}
       {hookLogs.length > 0 && (
         <section className="space-y-1.5 border-t border-slate-200 pt-3 dark:border-zinc-800">
-          <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Zap className="h-3.5 w-3.5 text-sky-400" />
-            <span>Recent Executions</span>
+            <span>Recent executions</span>
           </div>
           <div className="space-y-1">
             {[...hookLogs].reverse().slice(0, 12).map((hl) => (

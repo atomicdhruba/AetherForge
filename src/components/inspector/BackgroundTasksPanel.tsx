@@ -95,9 +95,9 @@ export function BackgroundTasksPanel({
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-xs">
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
           <Terminal className="h-3.5 w-3.5 text-amber-400" />
-          <span>Background Tasks ({tasks.length})</span>
+          <span>Background tasks ({tasks.length})</span>
         </span>
         <button
           type="button"
@@ -130,8 +130,8 @@ export function BackgroundTasksPanel({
 
       {/* Task List */}
       {tasks.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 p-3 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-          No background tasks yet. Agents or the quick runner can spawn long-running builds/servers here.
+        <p className="py-2 text-[11px] text-slate-400 dark:text-zinc-500">
+          Run a command or agent task to see background jobs.
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -193,7 +193,7 @@ export function BackgroundTasksPanel({
       {selectedId && (
         <div className="space-y-1.5 border-t border-slate-200 pt-2.5 dark:border-zinc-800">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
               Output {output?.truncated ? "(truncated)" : ""}
             </span>
             <button

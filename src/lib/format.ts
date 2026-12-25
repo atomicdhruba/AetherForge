@@ -1,9 +1,12 @@
 import type {
+  AgentBackend,
   AgentEvent,
   DiffHunk,
   DiffLine,
   FileDiff,
   FileTreeEntry,
+  GatewayMode,
+  ModelInfo,
   PermissionMode,
   SessionSummary,
   SessionTreeNode,
@@ -488,4 +491,134 @@ export function getLanguageFromPath(filePath: string): string {
     go: "go",
   };
   return map[ext] ?? ext;
+}
+
+export const SMART_MODEL_ALIASES = new Set(["auto", "opus", "sonnet", "haiku", "fusion"]);
+
+const PROVIDER_LABELS: [string, string][] = [
+  ["google", "Google Gemini"],
+  ["gemini", "Google Gemini"],
+  ["groq", "Groq"],
+  ["openrouter", "OpenRouter"],
+  ["mistral", "Mistral AI"],
+  ["cloudflare", "Cloudflare"],
+  ["cf", "Cloudflare"],
+  ["nvidia", "NVIDIA NIM"],
+  ["nim", "NVIDIA NIM"],
+  ["huggingface", "Hugging Face"],
+  ["hf", "Hugging Face"],
+  ["cohere", "Cohere"],
+  ["cerebras", "Cerebras"],
+  ["anthropic", "Anthropic"],
+  ["openai", "OpenAI"],
+  ["ovh", "OVH AI"],
+  ["kilo", "Kilo Gateway"],
+  ["github", "GitHub Models"],
+  ["minimax", "MiniMax"],
+  ["zhipu", "Zhipu AI"],
+  ["moonshot", "Moonshot"],
+  ["sambanova", "SambaNova"],
+  ["ollama", "Ollama"],
+  ["siliconflow", "SiliconFlow"],
+  ["requesty", "Requesty"],
+  ["electronhub", "ElectronHub"],
+  ["inferbase", "InferBase"],
+  ["puter", "Puter"],
+];
+
+export function formatProviderDisplayName(raw?: string): string {
+  const p = (raw || "").trim().toLowerCase();
+  if (!p) return "Provider";
+  for (const [needle, label] of PROVIDER_LABELS) {
+    if (p === needle) return label;
+  }
+  const tokens = p.split(/[-_\s/]+/);
+  for (const [needle, label] of PROVIDER_LABELS) {
+    if (needle.length >= 4 ? p.includes(needle) : tokens.includes(needle)) return label;
+  }
+  return p.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export interface ModelKeyRequirement {
+  blocked: boolean;
+  title?: string;
+  detail?: string;
+  provider?: string;
+  providerLabel?: string;
+  canSwitchToAuto?: boolean;
+  openSettings?: boolean;
+}
+
+export function getModelKeyRequirement(args: {
+  selectedModel: string;
+  models: ModelInfo[];
+  gatewayMode?: GatewayMode;
+  directAnthropicApiKey?: string;
+  backend?: AgentBackend;
+}): ModelKeyRequirement {
+  const { selectedModel, models, gatewayMode = "built_in", directAnthropicApiKey, backend } = args;
+  if (models.length === 0) return { blocked: false };
+
+  const regularModels = models.filter((m) => !SMART_MODEL_ALIASES.has(m.id.toLowerCase()));
+  const anyKeyed = regularModels.some((m) => m.available !== false);
+
+  if (gatewayMode === "direct_anthropic" && backend !== "claude_cli") {
+    if (!directAnthropicApiKey?.trim()) {
+      return {
+        blocked: true,
+        title: "Anthropic API key missing",
+        detail: "Add your Direct Anthropic API key in Settings before sending messages.",
+        provider: "anthropic",
+        providerLabel: "Anthropic",
+        openSettings: true,
+        canSwitchToAuto: false,
+      };
+    }
+    return { blocked: false };
+  }
+
+  const sel = selectedModel.trim();
+  const selLower = sel.toLowerCase();
+  const isAlias = SMART_MODEL_ALIASES.has(selLower);
+  const enforcesFreeLlmVault = backend !== "claude_cli" || gatewayMode === "built_in";
+
+  if (isAlias) {
+    if (enforcesFreeLlmVault && regularModels.length > 0 && !anyKeyed) {
+      return {
+        blocked: true,
+        title: "No active provider API keys",
+        detail: "Add at least one provider API key in FreeLLM Hub before sending messages.",
+        canSwitchToAuto: false,
+      };
+    }
+    return { blocked: false };
+  }
+
+  if (!enforcesFreeLlmVault) return { blocked: false };
+
+  // Support explicit `platform:modelId` disambiguation as well as bare `modelId`
+  const colonIdx = sel.indexOf(":");
+  const prefixPlat = colonIdx > 0 ? sel.slice(0, colonIdx).toLowerCase() : null;
+  const bareAfterColon = colonIdx > 0 ? sel.slice(colonIdx + 1) : sel;
+
+  const matches = regularModels.filter((m) => {
+    const prov = (m.provider || "").trim().toLowerCase();
+    if (prefixPlat && prov === prefixPlat && m.id === bareAfterColon) return true;
+    return m.id === sel;
+  });
+
+  if (matches.length === 0) return { blocked: false };
+  if (matches.some((m) => m.available !== false)) return { blocked: false };
+
+  const primary = matches[0];
+  const providerSlug = (primary.provider || "").trim().toLowerCase() || undefined;
+  const providerLabel = formatProviderDisplayName(primary.provider);
+  return {
+    blocked: true,
+    title: `API key required for ${providerLabel}`,
+    detail: `Add an API key for ${sel} before sending messages${anyKeyed ? ", or switch to Auto." : "."}`,
+    provider: providerSlug,
+    providerLabel,
+    canSwitchToAuto: anyKeyed,
+  };
 }

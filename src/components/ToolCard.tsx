@@ -197,7 +197,7 @@ export function ToolCard({
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {diff && (
-            <span className="flex items-center gap-1 font-mono text-[10px]">
+            <span className="flex items-center gap-1 font-mono text-[10px] tabular-nums">
               <span className="text-emerald-500">+{diff.additions}</span>
               <span className="text-rose-500">-{diff.deletions}</span>
             </span>
@@ -208,7 +208,7 @@ export function ToolCard({
             </span>
           )}
           {durationMs !== undefined && (
-            <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+            <span className="font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500">
               {formatDuration(durationMs)}
             </span>
           )}
@@ -280,7 +280,7 @@ export function ToolCard({
                     {subagent?.name || String(input.name ?? "Subagent")}
                   </span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase ${
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
                       subagent?.status === "completed"
                         ? "bg-emerald-500/15 text-emerald-500"
                         : subagent?.status === "failed"
@@ -292,7 +292,7 @@ export function ToolCard({
                   </span>
                 </div>
                 {subagent && (
-                  <div className="flex items-center gap-2 font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+                  <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-slate-500 dark:text-zinc-400">
                     <span>{subagent.toolCalls} tools</span>
                     <span>
                       {formatTokens(subagent.inputTokens + subagent.outputTokens)} tok
@@ -382,7 +382,7 @@ export function ToolCard({
           {/* Generic Input/Output (non-bash, non-diff-only, non-subagent, non-search) */}
           {!isBash && !isSubagent && !isSearchRead && !diff && (
             <div className="space-y-1.5">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+              <div className="text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
                 Input
               </div>
               <pre className="max-h-40 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-[10.5px] text-slate-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
@@ -390,8 +390,8 @@ export function ToolCard({
               </pre>
               {output !== undefined && (
                 <>
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                    {isError ? "Error Output" : "Output"}
+                  <div className="text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
+                    {isError ? "Error output" : "Output"}
                   </div>
                   <pre
                     className={`max-h-52 overflow-auto whitespace-pre-wrap rounded border p-2 font-mono text-[10.5px] ${
@@ -445,7 +445,7 @@ export function ToolCard({
               <img
                 src={lightboxSrc}
                 alt="expanded tool screenshot"
-                className="max-h-[90vh] max-w-[92vw] rounded-lg border border-zinc-700 shadow-2xl"
+                className="max-h-[90vh] max-w-[92vw] rounded-lg border border-zinc-700 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
               />
             </div>
           )}

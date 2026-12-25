@@ -18,7 +18,6 @@ import {
   Search,
   Server,
   ShieldCheck,
-  Sparkles,
   Square,
   Trash2,
   Wrench,
@@ -43,7 +42,13 @@ import { ipc, openExternalUrl } from "../lib/ipc";
 import { BrandLogo } from "./BrandLogo";
 import { useConfirmDelete } from "./ConfirmDeleteModal";
 
-type HubTab = "engine" | "providers" | "app_keys" | "models";
+export type HubTab = "engine" | "providers" | "app_keys" | "models";
+
+export interface FreeLlmHubLaunchRequest {
+  tab?: HubTab;
+  addPlatform?: string;
+  nonce: number;
+}
 
 const PLATFORM_COLORS: Record<string, string> = {
   google: "#3b82f6",
@@ -81,6 +86,7 @@ interface FreeLlmHubProps {
   routingStrategy?: RoutingStrategy;
   onChangeRoutingStrategy: (strategy: RoutingStrategy) => void;
   onVaultChanged: () => void;
+  launchRequest?: FreeLlmHubLaunchRequest | null;
   onNotify: (
     kind: "success" | "error" | "info" | "warning",
     title: string,
@@ -106,6 +112,7 @@ export function FreeLlmHub({
   routingStrategy = "priority",
   onChangeRoutingStrategy,
   onVaultChanged,
+  launchRequest,
   onNotify,
 }: FreeLlmHubProps) {
   const confirmDelete = useConfirmDelete();
@@ -145,17 +152,23 @@ export function FreeLlmHub({
   const [revealedAppKeys, setRevealedAppKeys] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const closeKeyModal = useCallback(() => {
+    setModalOpen(false);
+    setEditingKey(null);
+    setFormSecret("");
+  }, []);
+
   useEffect(() => {
     if (!modalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        setModalOpen(false);
+        closeKeyModal();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [modalOpen]);
+  }, [modalOpen, closeKeyModal]);
 
   // Models UI
   const [modelSearch, setModelSearch] = useState("");
@@ -232,18 +245,39 @@ export function FreeLlmHub({
     }
   };
 
-  const openAddKeyModal = (presetPlatform?: string) => {
-    setEditingKey(null);
-    const plat = presetPlatform || catalog[0]?.platform || "groq";
-    const meta = catalog.find((c) => c.platform === plat);
-    setFormPlatform(plat);
-    setFormLabel("");
-    setFormSecret("");
-    setFormBaseUrl(meta?.defaultBaseUrl || "");
-    setFormPriority(100);
-    setFormEnabled(true);
-    setModalOpen(true);
-  };
+  const openAddKeyModal = useCallback(
+    (presetPlatform?: string) => {
+      setEditingKey(null);
+      const target = presetPlatform?.trim().toLowerCase();
+      const matched = target
+        ? catalog.find(
+            (c) =>
+              c.platform.toLowerCase() === target ||
+              c.name.toLowerCase().includes(target),
+          )
+        : undefined;
+      const plat = matched?.platform || presetPlatform || catalog[0]?.platform || "groq";
+      const meta = matched ?? catalog.find((c) => c.platform === plat);
+      setFormPlatform(plat);
+      setFormLabel("");
+      setFormSecret("");
+      setFormBaseUrl(meta?.defaultBaseUrl || "");
+      setFormPriority(100);
+      setFormEnabled(true);
+      setModalOpen(true);
+    },
+    [catalog],
+  );
+
+  // Honor external jump requests from the composer ("Add API Key" for a specific provider)
+  useEffect(() => {
+    if (!launchRequest) return;
+    if (launchRequest.tab) setTab(launchRequest.tab);
+    if (launchRequest.addPlatform !== undefined) {
+      openAddKeyModal(launchRequest.addPlatform || undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [launchRequest?.nonce]);
 
   const openEditKeyModal = (vk: VaultKeyInfo) => {
     setEditingKey(vk);
@@ -270,7 +304,7 @@ export function FreeLlmHub({
         priority: formPriority,
       };
       await ipc.upsertVaultKey(req);
-      setModalOpen(false);
+      closeKeyModal();
       await loadAll();
       onVaultChanged();
       onNotify("success", editingKey ? "Updated provider key" : "Added provider key", formPlatform);
@@ -474,7 +508,7 @@ export function FreeLlmHub({
               Built-in FreeLLM Engine
             </h1>
             <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-              100% Self-Contained (No External Apps Needed) · AES-256-GCM Encrypted Vault
+              Local AES-256-GCM encrypted key vault
             </p>
           </div>
         </div>
@@ -535,23 +569,23 @@ export function FreeLlmHub({
               {/* Hero Status Cards */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
                 <MetricCard
-                  label="Engine Status"
+                  label="Engine status"
                   value={builtinStatus?.running ? "Running" : "Stopped"}
-                  sub="Zero Extra Background App"
+                  sub="No external background app"
                   dot={builtinStatus?.running ? "emerald" : "rose"}
                 />
                 <MetricCard
-                  label="Local Endpoint"
+                  label="Local endpoint"
                   value={serverUrl.replace("http://", "")}
                   sub="Anthropic + OpenAI APIs"
                 />
                 <MetricCard
-                  label="Encrypted Vault"
-                  value={`${activeKeyCount} Active Keys`}
+                  label="Encrypted vault"
+                  value={`${activeKeyCount} active`}
                   sub={`${vaultKeys.length} total in SQLite`}
                 />
                 <MetricCard
-                  label="Models Ready"
+                  label="Models ready"
                   value={String(enabledModelCount)}
                   sub={`${builtinStatus?.requestsServed ?? 0} requests served`}
                 />
@@ -563,13 +597,13 @@ export function FreeLlmHub({
                   <div className="flex items-center gap-2">
                     <Activity
                       className={`h-4 w-4 ${
-                        tokenBar.streaming ? "animate-pulse text-emerald-400" : "af-accent-text"
+                        tokenBar.streaming ? "text-emerald-400" : "af-accent-text"
                       }`}
                     />
                     <span className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                      Monthly Provider Token Budget
+                      Monthly token budget
                     </span>
-                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono tabular-nums text-[10px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                       {monthlyBudget?.month || new Date().toISOString().slice(0, 7)} UTC
                     </span>
                   </div>
@@ -624,7 +658,7 @@ export function FreeLlmHub({
                           width: `${m.widthPct}%`,
                           backgroundColor: platformColor(m.platform, idx),
                         }}
-                        className="h-full shrink-0 transition-all duration-300 first:rounded-l-full hover:brightness-110"
+                        className="h-full shrink-0 transition-[width] duration-300 first:rounded-l-full hover:brightness-110"
                         title={`${m.displayName} (${m.platform}): ${formatTokens(m.remaining)} remaining, ${formatTokens(m.used)} used of ${formatTokens(m.budget)}`}
                       />
                     ))}
@@ -703,9 +737,8 @@ export function FreeLlmHub({
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-zinc-800 dark:text-zinc-400">
-                    Add a provider API key or click <strong>Sync Quotas</strong> to populate your
-                    monthly token pool.
+                  <div className="py-3 text-center text-xs text-slate-500 dark:text-zinc-400">
+                    Add a provider key or sync quotas to populate your monthly token pool.
                   </div>
                 )}
 
@@ -722,15 +755,15 @@ export function FreeLlmHub({
                     )}
                   </span>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] tabular-nums text-slate-600 dark:bg-zinc-800/80 dark:text-zinc-300">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        tokenBar.streaming ? "animate-pulse bg-emerald-400" : "bg-emerald-500/70"
+                        tokenBar.streaming ? "bg-emerald-400" : "bg-emerald-500/70"
                       }`}
                     />
                     <span>
-                      Chat Context: Used {formatTokens(tokenBar.used)} · Left{" "}
-                      {formatTokens(tokenBar.remaining)}
+                      Chat context: <span className="font-mono">{formatTokens(tokenBar.used)}</span> used ·{" "}
+                      <span className="font-mono">{formatTokens(tokenBar.remaining)}</span> left
                     </span>
                   </span>
                 </div>
@@ -743,7 +776,7 @@ export function FreeLlmHub({
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <Activity className="af-accent-text h-4 w-4" />
                       <span>In-Process Local API Server</span>
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-500">
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                         Built-in Rust
                       </span>
                     </div>
@@ -779,15 +812,15 @@ export function FreeLlmHub({
                 </div>
               </div>
 
-              {/* Optional Legacy Import (Collapsible — not required!) */}
+              {/* Optional Legacy Import (collapsible) */}
               <details className="rounded-xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 text-xs font-semibold text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-zinc-100">
                   <span className="flex items-center gap-2">
                     <Database className="h-3.5 w-3.5 opacity-70" />
-                    <span>Optional: Import Legacy Keys from freeapi.db</span>
+                    <span>Import legacy keys from freeapi.db</span>
                   </span>
                   <span className="text-[10.5px] font-normal text-slate-400">
-                    Expand if migrating from FreeLLMAPI
+                    Migrating from FreeLLMAPI
                   </span>
                 </summary>
                 <div className="space-y-3 border-t border-slate-200 px-5 py-4 dark:border-zinc-800">
@@ -953,10 +986,14 @@ export function FreeLlmHub({
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    void handleToggleReveal(vk.id).then(async () => {
-                                      const raw = revealed || (await ipc.revealVaultKey(vk.id));
-                                      await doCopy(vk.id, raw);
-                                    })
+                                    void (async () => {
+                                      try {
+                                        const raw = revealed || (await ipc.revealVaultKey(vk.id));
+                                        await doCopy(vk.id, raw);
+                                      } catch (err) {
+                                        onNotify("error", "Copy failed", String(err));
+                                      }
+                                    })()
                                   }
                                   className="rounded border border-slate-200 p-1 text-slate-500 hover:text-slate-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
                                   title="Copy secret"
@@ -1003,8 +1040,8 @@ export function FreeLlmHub({
               {/* Quick-Add Provider Catalog Pills */}
               {catalog.length > 0 && (
                 <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-zinc-800">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                    Quick-Add from Provider Catalog ({catalog.length})
+                  <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    Quick add from provider catalog ({catalog.length})
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {catalog.map((c) => (
@@ -1226,14 +1263,14 @@ export function FreeLlmHub({
               {/* Models Table */}
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[10.5px] uppercase tracking-wider text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
                     <tr>
-                      <th className="px-3 py-2">Model</th>
-                      <th className="px-3 py-2">Provider</th>
-                      <th className="px-3 py-2">Context</th>
-                      <th className="px-3 py-2">Monthly Quota</th>
-                      <th className="px-3 py-2">Capabilities</th>
-                      <th className="px-3 py-2 text-right">Enabled</th>
+                      <th className="px-3 py-2 font-medium">Model</th>
+                      <th className="px-3 py-2 font-medium">Provider</th>
+                      <th className="px-3 py-2 font-medium">Context</th>
+                      <th className="px-3 py-2 font-medium">Monthly quota</th>
+                      <th className="px-3 py-2 font-medium">Capabilities</th>
+                      <th className="px-3 py-2 text-right font-medium">Enabled</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-zinc-800/70">
@@ -1311,7 +1348,7 @@ export function FreeLlmHub({
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
-          onMouseDown={() => setModalOpen(false)}
+          onMouseDown={closeKeyModal}
         >
           <form
             onSubmit={handleSaveKey}
@@ -1319,16 +1356,16 @@ export function FreeLlmHub({
             role="dialog"
             aria-modal="true"
             aria-label={editingKey ? "Edit Provider Key" : "Add Provider API Key"}
-            className="w-full max-w-md space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+            className="w-full max-w-md space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <Sparkles className="af-accent-text h-4 w-4" />
-                <span>{editingKey ? "Edit Provider Key" : "Add Provider API Key"}</span>
+                <KeyRound className="af-accent-text h-4 w-4" />
+                <span>{editingKey ? "Edit provider key" : "Add provider API key"}</span>
               </div>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeKeyModal}
                 aria-label="Close provider key dialog"
                 title="Close (Escape)"
                 className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-zinc-800 dark:hover:text-white"
@@ -1435,7 +1472,7 @@ export function FreeLlmHub({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeKeyModal}
                 className="rounded-md border border-slate-200 px-3 py-1.5 dark:border-zinc-700"
               >
                 Cancel
@@ -1468,7 +1505,7 @@ function MetricCard({
 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-      <div className="text-[10.5px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+      <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
         {label}
       </div>
       <div className="mt-1 flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-zinc-50">

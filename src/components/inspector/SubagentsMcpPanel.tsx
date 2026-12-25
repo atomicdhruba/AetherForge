@@ -229,9 +229,9 @@ export function SubagentsMcpPanel({
       {/* Live Subagents Section */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Bot className="h-3.5 w-3.5 text-violet-400" />
-            <span>Parallel Subagents ({subagents.length})</span>
+            <span>Parallel subagents ({subagents.length})</span>
           </span>
           <button
             type="button"
@@ -244,8 +244,8 @@ export function SubagentsMcpPanel({
         </div>
 
         {subagents.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-300 p-3 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-            No subagents spawned in this session yet.
+          <p className="py-2 text-[11px] text-slate-400 dark:text-zinc-500">
+            No subagents in this session.
           </p>
         ) : (
           <div className="space-y-2">
@@ -261,9 +261,9 @@ export function SubagentsMcpPanel({
                       {sa.name}
                     </span>
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold uppercase ${
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium capitalize ${
                         sa.status === "running"
-                          ? "animate-pulse bg-amber-500/20 text-amber-400"
+                          ? "bg-amber-500/20 text-amber-400"
                           : sa.status === "completed"
                             ? "bg-emerald-500/20 text-emerald-400"
                             : "bg-rose-500/20 text-rose-400"
@@ -309,7 +309,7 @@ export function SubagentsMcpPanel({
       {/* External MCP Host Section */}
       <section className="space-y-2 border-t border-slate-200 pt-3 dark:border-zinc-800">
         <div className="flex items-center justify-between gap-1">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Plug className="h-3.5 w-3.5 text-sky-400" />
             <span>MCP Servers ({servers.length})</span>
           </span>
@@ -406,7 +406,7 @@ export function SubagentsMcpPanel({
         {/* Server List */}
         {servers.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 p-3 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-            No MCP servers configured. Add a stdio/HTTP server or import <code>.mcp.json</code>.
+            No MCP servers configured. Add a server or import <code>.mcp.json</code>.
           </p>
         ) : (
           <div className="space-y-2">
@@ -426,7 +426,7 @@ export function SubagentsMcpPanel({
                             : srv.state === "error"
                               ? "bg-rose-500"
                               : srv.state === "connecting"
-                                ? "animate-pulse bg-amber-400"
+                                ? "bg-amber-400"
                                 : "bg-zinc-500"
                         }`}
                       />

@@ -228,7 +228,7 @@ export function TopCommandBar({
           </button>
 
           {wsOpen && (
-            <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+            <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.1)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.3)]">
               <button
                 type="button"
                 onClick={() => {
@@ -254,8 +254,8 @@ export function TopCommandBar({
               {recentWorkspaces.length > 0 && (
                 <>
                   <div className="my-1 border-t border-slate-200 dark:border-zinc-800" />
-                  <div className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                    Recent Workspaces
+                  <div className="px-2 py-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    Recent workspaces
                   </div>
                   <div className="max-h-48 overflow-y-auto">
                     {recentWorkspaces.map((ws) => (
@@ -305,10 +305,10 @@ export function TopCommandBar({
             </button>
 
             {wtOpen && (
-              <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+              <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.1)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.3)]">
                 <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                    Git Worktrees ({worktrees.length})
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    Git worktrees (<span className="tabular-nums">{worktrees.length}</span>)
                   </span>
                   <button
                     type="button"
@@ -368,8 +368,8 @@ export function TopCommandBar({
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           <Search className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate 2xl:hidden">Search…</span>
-          <span className="hidden truncate 2xl:inline">Search commands, sessions, files…</span>
+          <span className="truncate 2xl:hidden">Search</span>
+          <span className="hidden truncate 2xl:inline">Search commands, sessions, files</span>
         </span>
         <kbd className="shrink-0 rounded border border-slate-300 bg-white px-1 py-0.5 font-mono text-[9.5px] text-slate-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
           Ctrl+K
@@ -388,28 +388,29 @@ export function TopCommandBar({
             className="flex items-center gap-1.5 px-2 py-1 transition hover:bg-slate-100 dark:hover:bg-zinc-800"
             title={
               isBuiltinMode
-                ? `Built-in Rust Engine on :${gwPort} — click to open FreeLLM Hub`
+                ? `Built-in Rust Engine on :${gwPort} (click to open FreeLLM Hub)`
                 : gwOnline
                   ? `External gateway online (${gatewayHealth?.latencyMs ?? "?"}ms)`
-                  : gatewayHealth?.error || "Gateway offline — click to configure"
+                  : gatewayHealth?.error || "Gateway offline (click to configure)"
             }
           >
             <span
               className={`h-2 w-2 rounded-full ${
                 gwOnline
-                  ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+                  ? "bg-emerald-400"
                   : "bg-rose-500"
               }`}
             />
             {isBuiltinMode ? (
-              <span className="whitespace-nowrap font-mono font-medium text-slate-800 dark:text-zinc-200">
+              <span className="whitespace-nowrap font-medium text-slate-800 dark:text-zinc-200">
                 <span className="hidden xl:inline">Built-in Engine · </span>
                 <span className="xl:hidden">Engine · </span>
-                {builtinStatus?.activeKeyCount ?? 0}K ·{" "}
-                {builtinStatus?.enabledModelCount ?? 0}M
+                <span className="font-mono tabular-nums">
+                  {builtinStatus?.activeKeyCount ?? 0}K · {builtinStatus?.enabledModelCount ?? 0}M
+                </span>
               </span>
             ) : (
-              <span className="whitespace-nowrap font-mono font-medium text-slate-800 dark:text-zinc-200">
+              <span className="whitespace-nowrap font-mono font-medium tabular-nums text-slate-800 dark:text-zinc-200">
                 :{gwPort}
               </span>
             )}
@@ -482,25 +483,23 @@ export function TopCommandBar({
           <Activity
             className={`h-3 w-3 shrink-0 ${
               tokenBar.streaming
-                ? "animate-pulse text-emerald-400"
+                ? "text-emerald-500 dark:text-emerald-400"
                 : "text-slate-400 dark:text-zinc-500"
             }`}
           />
           <div className="hidden h-1.5 w-8 overflow-hidden rounded-full bg-slate-200 xl:block 2xl:w-12 dark:bg-zinc-800">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${ctxColor} ${
-                tokenBar.streaming ? "animate-pulse" : ""
-              }`}
+              className={`h-full rounded-full transition-[width] duration-300 ${ctxColor}`}
               style={{ width: `${Math.max(pillPct, pillUsed > 0 ? 4 : 0)}%` }}
             />
           </div>
-          <span className="font-mono text-[10px] text-slate-700 dark:text-zinc-200">
-            <span className="text-slate-400 dark:text-zinc-500">Used</span>{" "}
+          <span className="font-mono text-[10px] tabular-nums text-slate-700 dark:text-zinc-200">
+            <span className="font-sans text-slate-400 dark:text-zinc-500">Used</span>{" "}
             {formatTokens(pillUsed)}
           </span>
           <span className="text-slate-300 dark:text-zinc-700">·</span>
-          <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-            <span className="text-slate-400 dark:text-zinc-500">Left</span>{" "}
+          <span className="font-mono text-[10px] tabular-nums text-emerald-600 dark:text-emerald-400">
+            <span className="font-sans text-slate-400 dark:text-zinc-500">Left</span>{" "}
             {formatTokens(pillRemaining)}
           </span>
         </button>

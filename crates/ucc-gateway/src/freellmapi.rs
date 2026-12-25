@@ -559,7 +559,7 @@ impl GatewayClient {
                 display_name: "Auto (AetherForge Router)".to_string(),
                 provider: Some("builtin".to_string()),
                 tier: Some(ModelTier::Auto),
-                available: true,
+                available: false,
                 supports_vision: true,
                 supports_tools: true,
                 supports_thinking: true,
@@ -567,19 +567,24 @@ impl GatewayClient {
                 created_at: None,
             }];
             if let Some(store) = self.store() {
-                let enabled_platforms: std::collections::HashSet<String> = store
-                    .list_vault_keys()
-                    .unwrap_or_default()
+                let all_keys = store.list_vault_keys().unwrap_or_default();
+                let platforms_with_any_key: std::collections::HashSet<String> = all_keys
+                    .iter()
+                    .map(|k| k.platform.trim().to_ascii_lowercase())
+                    .collect();
+                let enabled_platforms: std::collections::HashSet<String> = all_keys
                     .into_iter()
                     .filter(|k| k.enabled)
-                    .map(|k| k.platform.to_ascii_lowercase())
+                    .map(|k| k.platform.trim().to_ascii_lowercase())
                     .collect();
                 for m in store.list_vault_models().unwrap_or_default() {
                     if !m.enabled {
                         continue;
                     }
-                    let has_key = enabled_platforms.contains(&m.platform.to_ascii_lowercase())
-                        || crate::vault_providers::is_keyless_platform(&m.platform);
+                    let p = m.platform.trim().to_ascii_lowercase();
+                    let has_key = enabled_platforms.contains(&p)
+                        || (crate::vault_providers::is_keyless_platform(&p)
+                            && !platforms_with_any_key.contains(&p));
                     out.push(ModelInfo {
                         id: m.model_id.clone(),
                         display_name: m.display_name,
@@ -592,6 +597,10 @@ impl GatewayClient {
                         context_window: m.context_window,
                         created_at: Some(m.created_at),
                     });
+                }
+                let any_available = out.iter().skip(1).any(|m| m.available);
+                if let Some(auto_entry) = out.first_mut() {
+                    auto_entry.available = any_available;
                 }
             }
             return Ok(out);

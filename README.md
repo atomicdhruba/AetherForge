@@ -8,10 +8,10 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
 
 ---
 
-## Key Capabilities
+## Capabilities
 
 ### Built-in FreeLLM Engine & Key Vault
-- **Zero-external-app loopback router** (`crates/ucc-gateway/src/embedded_server.rs`): Runs in-process on `127.0.0.1:31415` (falls back to an ephemeral loopback port if occupied), serving:
+- **In-process loopback router** (`crates/ucc-gateway/src/embedded_server.rs`): Runs on `127.0.0.1:31415` (falls back to an ephemeral loopback port if occupied), serving:
   - `GET /api/ping`, `GET /health`, `GET /api/health`
   - `GET /v1/models`
   - `POST /v1/messages` (also handles `/v1/v1/messages`) and `POST /v1/chat/completions`
@@ -22,7 +22,7 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
   - **Search providers**: Tavily, Exa, Firecrawl, Brave Search.
   - **Custom**: OpenAI-compatible and Anthropic-compatible endpoints (local or remote).
 - **External Gateway Interop**: Also supports connecting to an existing **FreeLLMAPI Desktop** instance (`127.0.0.1:31415`, read-only DB key discovery and desktop session APIs) and/or linking with **`free-claude-code`** (`fcc-server` on `127.0.0.1:8082`) with optional cross-gateway fallback.
-- **Live Token Tracking & Attachments**: Displays real-time tokens used and remaining in the command bar and FreeLLM Hub, per-model monthly budget tracking, a provider-grouped model picker (`Smart Routing` + provider sections), and native clipboard `Ctrl+V` / drag-and-drop image & file attachments (including Windows Explorer `CF_HDROP`, `PNG`, and `CF_DIB` screenshots).
+- **Live Token Tracking & Attachments**: Shows real-time tokens used and remaining in the command bar and FreeLLM Hub, tracks monthly per-model budgets, groups models by provider (`Smart Routing` + provider sections), lets users preview unkeyed models while blocking sends with an inline API-key warning and FreeLLM Hub shortcut until a key is enabled, and supports `Ctrl+V` clipboard and drag-and-drop image/file attachments (`CF_HDROP`, `PNG`, and `CF_DIB` screenshots on Windows).
 
 ### Dual Mode: Standalone Chat & Coding Workbench
 - **Standalone Folderless Chat**: Click **New Chat** to start a conversation immediately with no project folder attached.
@@ -43,7 +43,7 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
 - **Web Tools**: `WebSearch` (gateway MCP or DuckDuckGo fallback) and SSRF-safe `WebFetch` (`crates/ucc-gateway/src/web.rs`).
 - **Memory, Skills & Commands**: Discovers `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/skills/*/SKILL.md`, and `.claude/commands/*.md` alongside 9 built-in slash commands.
 
-### Polished Desktop UX
+### Desktop UX
 - **Two Built-in Themes**: **Dark (Obsidian Amber)** and **Light (Polar Daylight)**.
 - **CodeMirror 6 Editor** (Rust, JS/TS, Python, JSON, Markdown) with One Dark theme and virtualized views (`@tanstack/react-virtual`).
 - **Keyboard-first**: Command Palette (`Ctrl+K`), sidebar toggle (`Ctrl+B`), terminal toggle (`Ctrl+J`), fullscreen toggle (`F11`), Escape-dismissible modals and autocomplete.
@@ -104,7 +104,7 @@ npm install
 # 2. Type-check and build the frontend bundle
 npm run build
 
-# 3. Run the Rust workspace tests (84 tests across 5 crates)
+# 3. Run the Rust workspace tests (85 tests across 5 crates)
 cargo test --workspace
 
 # 4. Run in development mode

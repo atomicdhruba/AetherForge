@@ -25,10 +25,10 @@ import {
   RefreshCw,
   Save,
   Search,
-  Sparkles,
   Tag,
   Terminal,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import type {
   ClaudeMdEntry,
@@ -514,19 +514,18 @@ function SessionsTab({
         ) : pinnedEntries.length === 0 &&
           groupedBuckets.length === 0 &&
           otherSessions.length === 0 ? (
-          <div className="m-2 rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-zinc-800 dark:text-zinc-500">
-            No conversations yet. Click <strong>New Chat</strong> to talk without a folder, or{" "}
-            <strong>New Project</strong> to open a folder.
+          <div className="px-3 py-6 text-center text-xs text-slate-500 dark:text-zinc-400">
+            No conversations yet. Start a chat or open a folder.
           </div>
         ) : (
           <>
             {/* Standalone Conversations (No Folder) */}
             {otherSessions.length > 0 && (
               <section className="space-y-1">
-                <div className="flex items-center gap-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                  <MessageSquarePlus className="h-2.5 w-2.5" />
+                <div className="flex items-center gap-1.5 px-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                  <MessageSquarePlus className="h-3 w-3" />
                   <span>Conversations</span>
-                  <span className="rounded bg-slate-200/70 px-1 py-0.5 text-[8.5px] font-medium normal-case text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                  <span className="rounded bg-slate-200/70 px-1 py-0.5 text-[9px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
                     No folder
                   </span>
                   <button
@@ -560,10 +559,10 @@ function SessionsTab({
             {/* Pinned Projects */}
             {pinnedEntries.length > 0 && (
               <section className="space-y-1">
-                <div className="flex items-center gap-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                  <Pin className="h-2.5 w-2.5" />
-                  <span>Pinned Projects</span>
-                  <span className="ml-auto font-mono text-[9.5px] opacity-75">
+                <div className="flex items-center gap-1.5 px-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                  <Pin className="h-3 w-3" />
+                  <span>Pinned projects</span>
+                  <span className="ml-auto font-mono text-[10px] tabular-nums opacity-75">
                     {pinnedEntries.length}
                   </span>
                 </div>
@@ -606,10 +605,10 @@ function SessionsTab({
             {/* Grouped Projects */}
             {groupedBuckets.length > 0 && (
               <section className="space-y-1.5">
-                <div className="flex items-center gap-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                  <Folder className="h-2.5 w-2.5" />
+                <div className="flex items-center gap-1.5 px-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                  <Folder className="h-3 w-3" />
                   <span>Projects</span>
-                  <span className="ml-auto font-mono text-[9.5px] opacity-75">
+                  <span className="ml-auto font-mono text-[10px] tabular-nums opacity-75">
                     {groupedBuckets.reduce((acc, b) => acc + b.entries.length, 0)}
                   </span>
                 </div>
@@ -855,9 +854,9 @@ function ProjectGroupRow({
           </button>
 
           {groupMenuOpen && (
-            <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
-              <div className="px-2 py-1 text-[9.5px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                Assign Group
+            <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.1)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.3)]">
+              <div className="px-2 py-1 text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
+                Assign group
               </div>
               {groupOptions.map((opt) => (
                 <button
@@ -987,9 +986,9 @@ function SessionNodeRow({
   const active = s.id === activeSessionId;
   const statusColor =
     s.lastRunStatus === "running"
-      ? "bg-amber-400 animate-pulse"
+      ? "bg-amber-400"
       : s.lastRunStatus === "waiting_permission"
-        ? "bg-sky-400 animate-pulse"
+        ? "bg-sky-400"
         : s.lastRunStatus === "failed"
           ? "bg-rose-500"
           : s.lastRunStatus === "completed"
@@ -1085,7 +1084,7 @@ function SessionNodeRow({
             </span>
             <span className="truncate font-mono">{s.model}</span>
           </div>
-          <span className="shrink-0 font-mono">
+          <span className="shrink-0 font-mono tabular-nums">
             {s.turnCount}t · {formatTokens(s.totalInputTokens + s.totalOutputTokens)} ·{" "}
             {formatRelativeTime(s.updatedAt)}
           </span>
@@ -1227,7 +1226,7 @@ function FilesGitTab({
             <button
               type="button"
               onClick={() => setSectionOpen((s) => ({ ...s, git: !s.git }))}
-              className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+              className="flex w-full items-center justify-between px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
             >
               <span className="flex items-center gap-1.5">
                 {sectionOpen.git ? (
@@ -1415,7 +1414,7 @@ function FilesGitTab({
           <button
             type="button"
             onClick={() => setSectionOpen((s) => ({ ...s, files: !s.files }))}
-            className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+            className="flex w-full items-center justify-between px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
           >
             <span className="flex items-center gap-1.5">
               {sectionOpen.files ? (
@@ -1425,7 +1424,7 @@ function FilesGitTab({
               )}
               <span>Explorer</span>
             </span>
-            <span className="truncate font-mono text-[9.5px] normal-case opacity-75">
+            <span className="truncate font-mono text-[9.5px] opacity-75">
               {pathBasename(workspacePath)}
             </span>
           </button>
@@ -1615,12 +1614,12 @@ function SkillsMemoryTab({
       {/* Active Session Todos */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
             <CheckSquare className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Session Todos</span>
+            <span>Session todos</span>
           </span>
           {todos.length > 0 && (
-            <span className="font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+            <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-zinc-400">
               {completedCount}/{todos.length}
             </span>
           )}
@@ -1628,14 +1627,14 @@ function SkillsMemoryTab({
         {todos.length > 0 && (
           <div className="h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800">
             <div
-              className="h-full bg-emerald-400 transition-all"
+              className="h-full bg-emerald-400 transition-[width]"
               style={{ width: `${todoPct}%` }}
             />
           </div>
         )}
         {todos.length === 0 ? (
-          <p className="rounded border border-dashed border-slate-300 px-2.5 py-2 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-            No active todo items yet. The agent updates this checklist live via TodoWrite.
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            No active todo items yet. The agent updates this checklist via TodoWrite.
           </p>
         ) : (
           <ul className="space-y-1">
@@ -1673,14 +1672,14 @@ function SkillsMemoryTab({
 
       {/* CLAUDE.md Memory Files */}
       <section className="space-y-2">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
           <BookOpen className="h-3.5 w-3.5 text-amber-400" />
-          <span>CLAUDE.md Memory ({projectContext?.claudeMd.length ?? 0})</span>
+          <span>CLAUDE.md memory ({projectContext?.claudeMd.length ?? 0})</span>
         </div>
 
         {!projectContext || projectContext.claudeMd.length === 0 ? (
-          <p className="rounded border border-dashed border-slate-300 px-2.5 py-2 text-[11px] text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
-            No CLAUDE.md files discovered in workspace or global config.
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            No CLAUDE.md files found in workspace or global config.
           </p>
         ) : (
           <div className="space-y-2">
@@ -1751,8 +1750,8 @@ function SkillsMemoryTab({
 
       {/* Skills */}
       <section className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-          <Sparkles className="h-3.5 w-3.5 text-violet-400" />
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+          <Wrench className="h-3.5 w-3.5 text-violet-400" />
           <span>Skills ({projectContext?.skills.length ?? 0})</span>
         </div>
         {!projectContext || projectContext.skills.length === 0 ? (
@@ -1783,7 +1782,7 @@ function SkillsMemoryTab({
 
       {/* Slash Commands */}
       <section className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
           <Terminal className="h-3.5 w-3.5 text-sky-400" />
           <span>Commands ({projectContext?.commands.length ?? 0})</span>
         </div>

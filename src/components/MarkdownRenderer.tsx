@@ -22,7 +22,7 @@ function CodeBlock({ language, code }: CodeBlockProps) {
   return (
     <div className="my-2.5 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 dark:border-zinc-800 dark:bg-zinc-950">
       <div className="flex items-center justify-between border-b border-slate-700/60 bg-slate-800/90 px-3 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/80">
-        <span className="font-mono font-medium uppercase tracking-wider text-slate-300 dark:text-zinc-400">
+        <span className="font-mono font-medium text-slate-300 dark:text-zinc-400">
           {language || "text"}
         </span>
         <button
@@ -315,7 +315,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                   ? "mt-2.5 text-[15px] font-semibold text-slate-900 dark:text-zinc-100"
                   : block.level === 3
                     ? "mt-2 text-sm font-semibold text-slate-900 dark:text-zinc-100"
-                    : "mt-1.5 text-[13px] font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-300";
+                    : "mt-1.5 text-[13px] font-semibold text-slate-700 dark:text-zinc-300";
             return (
               <div key={idx} className={cls}>
                 {renderInline(block.text, `h-${idx}`)}

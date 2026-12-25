@@ -51,6 +51,7 @@ import type {
 import {
   THINKING_EFFORT_OPTIONS,
   flattenFileTree,
+  getModelKeyRequirement,
   normalizeAgentEvent,
   pathBasename,
   randomId,
@@ -66,7 +67,7 @@ import { AgentCanvas } from "./components/AgentCanvas";
 import { BottomTerminal } from "./components/BottomTerminal";
 import { CommandPalette } from "./components/CommandPalette";
 import { ConfirmDeleteProvider, useConfirmDelete } from "./components/ConfirmDeleteModal";
-import { FreeLlmHub } from "./components/FreeLlmHub";
+import { FreeLlmHub, type FreeLlmHubLaunchRequest } from "./components/FreeLlmHub";
 import { LeftSidebar } from "./components/LeftSidebar";
 import { RightInspector } from "./components/RightInspector";
 import { SettingsModal } from "./components/SettingsModal";
@@ -109,6 +110,7 @@ function AppInner() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hubLaunchReq, setHubLaunchReq] = useState<FreeLlmHubLaunchRequest | null>(null);
 
   // Workspace & Git
   const [workspacePath, setWorkspacePath] = useState("");
@@ -1166,17 +1168,17 @@ function AppInner() {
     const trimmed = rawText.trim();
     if (trimmed === "/help") {
       const helpText = [
-        "**AetherForge — Slash Commands & Shortcuts**",
+        "**AetherForge Slash Commands and Shortcuts**",
         "",
-        "- `/help` — Show this help summary",
-        "- `/compact` — Compact current session history to reclaim context",
-        "- `/review`, `/test`, `/fix`, `/plan`, `/explain`, `/commit` — Built-in prompt templates",
-        "- `@path/to/file` — Mention workspace files in the composer",
-        "- `Ctrl+K` — Command palette",
-        "- `Ctrl+B` — Toggle left sidebar",
-        "- `Ctrl+\\` — Toggle right inspector",
-        "- `Ctrl+J` — Toggle bottom ConPTY terminal",
-        "- `Ctrl+Enter` / `Enter` — Send prompt (`Shift+Enter` for newline)",
+        "- `/help`: Show this help summary",
+        "- `/compact`: Compact current session history to reclaim context",
+        "- `/review`, `/test`, `/fix`, `/plan`, `/explain`, `/commit`: Built-in prompt templates",
+        "- `@path/to/file`: Mention workspace files in the composer",
+        "- `Ctrl+K`: Command palette",
+        "- `Ctrl+B`: Toggle left sidebar",
+        "- `Ctrl+\\`: Toggle right inspector",
+        "- `Ctrl+J`: Toggle bottom ConPTY terminal",
+        "- `Ctrl+Enter` / `Enter`: Send prompt (`Shift+Enter` for newline)",
       ].join("\n");
       setTurns((prev) => [
         ...prev,
@@ -1190,6 +1192,18 @@ function AppInner() {
           createdAt: new Date().toISOString(),
         },
       ]);
+      return;
+    }
+
+    const keyReq = getModelKeyRequirement({
+      selectedModel,
+      models,
+      gatewayMode: settings?.gateway.mode ?? "built_in",
+      directAnthropicApiKey: settings?.gateway.apiKeyOverride,
+      backend: selectedBackend,
+    });
+    if (keyReq.blocked) {
+      notify("warning", keyReq.title || "API key required", keyReq.detail);
       return;
     }
 
@@ -1923,6 +1937,7 @@ function AppInner() {
               void ipc.setRoutingStrategy(s).catch(() => {});
             }}
             onVaultChanged={() => void refreshGateway()}
+            launchRequest={hubLaunchReq}
             onNotify={notify}
           />
         </div>
@@ -2043,6 +2058,8 @@ function AppInner() {
               recentHookLogs={hookLogs}
               compacting={compacting}
               models={models}
+              gatewayMode={settings?.gateway.mode ?? "built_in"}
+              directAnthropicApiKey={settings?.gateway.apiKeyOverride}
               workspacePath={workspacePath}
               fileTree={fileTree}
               projectContext={projectContext}
@@ -2074,7 +2091,18 @@ function AppInner() {
               onCreateStandaloneChat={() => void handleCreateStandaloneConversation()}
               onOpenProjectFolder={() => void handleCreateProject()}
               onQuickWebSearch={(q) => void handleQuickWebSearch(q)}
-              onOpenHubKeys={() => setViewMode("freellm_hub")}
+              onOpenHubKeys={(provider) => {
+                setViewMode("freellm_hub");
+                setHubLaunchReq({
+                  tab: "providers",
+                  addPlatform: provider ?? "",
+                  nonce: Date.now(),
+                });
+              }}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onNotifyMissingKey={(req) =>
+                notify("warning", req.title || "API key required", req.detail)
+              }
             />
           </div>
 
@@ -2226,7 +2254,7 @@ function AppInner() {
             return (
               <div
                 key={t.id}
-                className={`pointer-events-auto flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shadow-xl backdrop-blur ${cls}`}
+                className={`pointer-events-auto flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.22)] ${cls}`}
               >
                 <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <div className="min-w-0 flex-1">

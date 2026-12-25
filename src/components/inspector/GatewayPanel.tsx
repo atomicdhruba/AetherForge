@@ -461,10 +461,10 @@ export function GatewayPanel({
       {/* Sync / Optional External Sidecar */}
       {isBuiltinMode && !fccStatus?.running ? (
         <details className="rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <span className="flex min-w-0 items-center gap-1.5">
               <Link2 className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-              <span className="truncate">Optional External Sidecar</span>
+              <span className="truncate">External sidecar</span>
             </span>
             <span className="shrink-0 text-[9.5px] font-normal lowercase">expand</span>
           </summary>
@@ -501,9 +501,9 @@ export function GatewayPanel({
       ) : (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
               <Link2 className="h-3.5 w-3.5 text-violet-400" />
-              <span>Bridge &amp; Sync</span>
+              <span>Bridge &amp; sync</span>
             </span>
             <span
               className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] ${
@@ -561,9 +561,9 @@ export function GatewayPanel({
 
       {/* Routing Strategy */}
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
           <Layers className="h-3.5 w-3.5 text-amber-400" />
-          <span>Routing Strategy</span>
+          <span>Routing strategy</span>
         </div>
         <div className="grid grid-cols-3 gap-1">
           {STRATEGIES.map((s) => (
@@ -586,8 +586,8 @@ export function GatewayPanel({
       {/* Anthropic Model Map Editor */}
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div className="flex items-center justify-between">
-          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            Anthropic Model Map
+          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            Anthropic model map
           </span>
           <button
             type="button"
@@ -620,7 +620,7 @@ export function GatewayPanel({
       {/* Provider Health Matrix */}
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Server className="h-3.5 w-3.5 text-emerald-400" />
             <span>Providers ({providers?.providers.length ?? 0})</span>
           </span>
@@ -628,7 +628,7 @@ export function GatewayPanel({
         {!providers || providers.providers.length === 0 ? (
           <p className="text-[11px] text-slate-400 dark:text-zinc-500">
             {isBuiltinMode
-              ? "No active providers yet. Open FreeLLM Hub to add or enable provider keys."
+              ? "No active providers. Add or enable keys in FreeLLM Hub."
               : "No provider telemetry yet. Check gateway connection."}
           </p>
         ) : (
@@ -669,9 +669,9 @@ export function GatewayPanel({
       {/* Quota Outlook Bars */}
       {quota && quota.providers.length > 0 && (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-          <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Activity className="h-3.5 w-3.5 text-sky-400" />
-            <span>Quota Outlook</span>
+            <span>Quota outlook</span>
           </div>
           <div className="space-y-2">
             {quota.providers.map((q) => {
@@ -707,9 +707,9 @@ export function GatewayPanel({
       {/* Usage, Compression & Cache Stats */}
       <div className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Database className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Stats, Cache &amp; Compression</span>
+            <span>Stats, cache &amp; compression</span>
           </span>
           <button
             type="button"
@@ -786,8 +786,8 @@ export function GatewayPanel({
       {/* Fusion Multi-Model Consensus */}
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div className="flex items-center justify-between">
-          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            Fusion Consensus
+          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            Fusion consensus
           </span>
           <label className="flex items-center gap-1.5 text-[10.5px]">
             <input
@@ -829,9 +829,9 @@ export function GatewayPanel({
 
       {/* Client Profiles */}
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
           <Users className="h-3.5 w-3.5 text-amber-400" />
-          <span>Client Profiles ({profiles.length})</span>
+          <span>Client profiles ({profiles.length})</span>
         </div>
         {profiles.map((p) => (
           <div
@@ -880,9 +880,9 @@ export function GatewayPanel({
       {/* Analytics Summary */}
       {analytics && (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-          <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
             <Activity className="h-3.5 w-3.5 text-amber-400" />
-            <span>Gateway Analytics</span>
+            <span>Gateway analytics</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 font-mono text-[10.5px]">
             <StatTile label="Total Reqs" value={String(analytics.totalRequests)} />
@@ -895,8 +895,8 @@ export function GatewayPanel({
 
       {/* Multimodal Studio: Image Gen + TTS Audio */}
       <div className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-          Multimodal Studio
+        <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+          Multimodal studio
         </div>
         <form onSubmit={handleGenerateImage} className="flex gap-1">
           <input
@@ -953,9 +953,9 @@ export function GatewayPanel({
 
       {/* Live Web Search Test */}
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-        <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
           <Globe className="h-3.5 w-3.5 text-sky-400" />
-          <span>Quick Web Search</span>
+          <span>Quick web search</span>
         </div>
         <form onSubmit={handleWebSearch} className="flex gap-1">
           <input

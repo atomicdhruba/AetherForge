@@ -74,7 +74,7 @@ export function SettingsModal({
       <form
         onSubmit={handleSubmit}
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-zinc-800">
           <div className="flex items-center gap-2 text-sm font-semibold">
@@ -95,8 +95,8 @@ export function SettingsModal({
         <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
           {/* General Agent Defaults */}
           <section className="space-y-3">
-            <h3 className="af-accent-text text-[11px] font-semibold uppercase tracking-wider">
-              Agent Defaults
+            <h3 className="af-accent-text text-[11px] font-medium">
+              Agent defaults
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="space-y-1">
@@ -294,8 +294,8 @@ export function SettingsModal({
 
           {/* Execution Sandbox */}
           <section className="space-y-3 border-t border-slate-200 pt-4 dark:border-zinc-800">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-emerald-500">
-              Execution Sandbox
+            <h3 className="text-[11px] font-medium text-emerald-500">
+              Execution sandbox
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex items-center gap-2 pt-4">
@@ -327,8 +327,8 @@ export function SettingsModal({
 
           {/* Gateway Config */}
           <section className="space-y-3 border-t border-slate-200 pt-4 dark:border-zinc-800">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-sky-500">
-              Built-in FreeLLM Engine &amp; Gateway
+            <h3 className="text-[11px] font-medium text-sky-500">
+              Built-in FreeLLM engine &amp; gateway
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="min-w-0 space-y-1">
@@ -343,7 +343,7 @@ export function SettingsModal({
                   }
                   className="w-full min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-zinc-700 dark:bg-zinc-950"
                 >
-                  <option value="built_in">Built-in Rust Engine (Recommended)</option>
+                  <option value="built_in">Built-in Rust engine (default)</option>
                   <option value="connect">Connect (external FreeLLMAPI Desktop)</option>
                   <option value="launch">Launch (auto-start FreeLLMAPI Desktop)</option>
                   <option value="fcc_proxy">FCC Proxy (:8082)</option>
@@ -532,9 +532,9 @@ export function SettingsModal({
           {/* Claude CLI Diagnostics */}
           <section className="space-y-2 border-t border-slate-200 pt-4 dark:border-zinc-800">
             <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-violet-400">
+              <h3 className="flex items-center gap-1.5 text-[11px] font-medium text-violet-400">
                 <Terminal className="h-3.5 w-3.5" />
-                <span>Claude Code CLI Probe</span>
+                <span>Claude Code CLI probe</span>
               </h3>
               <button
                 type="button"

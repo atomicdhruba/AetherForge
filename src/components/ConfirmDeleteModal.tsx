@@ -77,7 +77,7 @@ export function ConfirmDeleteProvider({ children }: { children: ReactNode }) {
         >
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-[400px] overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+            className="w-full max-w-[400px] overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
           >
             <div className="space-y-2.5 p-5 pb-4">
               <div className="flex items-start justify-between gap-3">

@@ -19,10 +19,10 @@ import {
   Minimize2,
   Paperclip,
   RotateCcw,
+  Route,
   Search,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Square,
   Terminal,
   Wrench,
@@ -33,6 +33,7 @@ import type {
   AgentBackend,
   ContentBlock,
   FileTreeEntry,
+  GatewayMode,
   ImageSource,
   LocalAttachmentPayload,
   ModelInfo,
@@ -60,9 +61,11 @@ import {
   formatBytes,
   formatDuration,
   formatTokens,
+  getModelKeyRequirement,
   randomId,
   riskBadgeMeta,
   toRelativePath,
+  type ModelKeyRequirement,
 } from "../lib/format";
 import {
   ipc,
@@ -85,6 +88,8 @@ interface AgentCanvasProps {
   recentHookLogs: HookLogEntry[];
   compacting: boolean;
   models: ModelInfo[];
+  gatewayMode?: GatewayMode;
+  directAnthropicApiKey?: string;
   workspacePath: string;
   fileTree: FileTreeEntry[];
   projectContext: ProjectContext | null;
@@ -120,7 +125,9 @@ interface AgentCanvasProps {
   onCreateStandaloneChat?: () => void;
   onOpenProjectFolder?: () => void;
   onQuickWebSearch: (query: string) => void;
-  onOpenHubKeys?: () => void;
+  onOpenHubKeys?: (provider?: string) => void;
+  onOpenSettings?: () => void;
+  onNotifyMissingKey?: (req: ModelKeyRequirement) => void;
 }
 
 const WORKSPACE_STARTER_PROMPTS = [
@@ -259,7 +266,7 @@ export function AgentCanvas(props: AgentCanvasProps) {
         <div className="flex shrink-0 items-center gap-1.5">
           {compacting && (
             <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-500">
-              <Minimize2 className="h-3 w-3 animate-pulse" />
+              <Minimize2 className="h-3 w-3" />
               <span>Compacting…</span>
             </span>
           )}
@@ -302,16 +309,14 @@ export function AgentCanvas(props: AgentCanvasProps) {
       >
         <div className="mx-auto flex max-w-4xl flex-col gap-4">
           {turns.length === 0 && !liveTurn && (
-            <div className="flex flex-col items-center justify-center gap-6 py-10 text-center">
-              <BrandLogo size={60} className="shadow-xl" />
-              <div className="max-w-lg space-y-1.5">
-                <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
+            <div className="flex flex-col items-center justify-center gap-5 py-10 text-center">
+              <BrandLogo size={52} />
+              <div className="max-w-md space-y-1">
+                <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
                   AetherForge
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-zinc-400">
-                  Autonomous coding workbench &amp; standalone AI chat with a{" "}
-                  <span className="af-accent-text font-mono">Built-in FreeLLM Engine</span>,
-                  encrypted multi-provider key vault, live diffs, checkpoints, subagents &amp; ConPTY terminals.
+                <p className="text-[13px] text-slate-500 dark:text-zinc-400">
+                  Local AI workspace with built-in multi-provider routing and code tools
                 </p>
               </div>
               {!session && !props.workspacePath && (
@@ -320,7 +325,7 @@ export function AgentCanvas(props: AgentCanvasProps) {
                     <button
                       type="button"
                       onClick={props.onCreateStandaloneChat}
-                      className="af-btn-accent inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-sm transition"
+                      className="af-btn-accent inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors"
                     >
                       <MessageSquarePlus className="h-3.5 w-3.5" />
                       <span>New Chat (No Folder)</span>
@@ -330,7 +335,7 @@ export function AgentCanvas(props: AgentCanvasProps) {
                     <button
                       type="button"
                       onClick={props.onOpenProjectFolder}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                     >
                       <FolderOpen className="h-3.5 w-3.5 text-amber-500" />
                       <span>Open Project Folder</span>
@@ -338,19 +343,21 @@ export function AgentCanvas(props: AgentCanvasProps) {
                   )}
                 </div>
               )}
-              <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid w-full max-w-2xl grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 sm:grid-cols-2 sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800">
                 {(props.workspacePath ? WORKSPACE_STARTER_PROMPTS : GENERAL_STARTER_PROMPTS).map(
-                  (sp) => (
+                  (sp, idx) => (
                     <button
                       key={sp.title}
                       type="button"
                       onClick={() => props.onChangeComposerDraft(sp.prompt)}
-                      className="group rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-left transition hover:border-[var(--af-accent)] hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:bg-zinc-900"
+                      className={`group px-3.5 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-zinc-900/70 ${
+                        idx % 2 === 1 ? "sm:border-l sm:border-slate-200 dark:sm:border-zinc-800" : ""
+                      } ${idx >= 2 ? "sm:border-t sm:border-slate-200 dark:sm:border-zinc-800" : ""}`}
                     >
-                      <div className="text-xs font-semibold text-slate-800 group-hover:text-[var(--af-accent)] dark:text-zinc-100">
+                      <div className="text-xs font-medium text-slate-800 group-hover:text-[var(--af-accent)] dark:text-zinc-100">
                         {sp.title}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[11.5px] text-slate-500 dark:text-zinc-400">
+                      <p className="mt-0.5 line-clamp-1 text-[11.5px] text-slate-500 dark:text-zinc-400">
                         {sp.prompt}
                       </p>
                     </button>
@@ -478,12 +485,12 @@ function ThinkingBlock({
         className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11.5px] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
       >
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        <Brain className={`h-3.5 w-3.5 ${isStreaming ? "animate-pulse" : ""}`} />
+        <Brain className="h-3.5 w-3.5" />
         <span className="font-medium">
           {isStreaming ? "Thinking…" : "Thought process"}
         </span>
         {isStreaming && startedAt && (
-          <span className="ml-auto font-mono text-[10px] opacity-80">
+          <span className="ml-auto font-mono text-[10px] tabular-nums opacity-80">
             {formatDuration(elapsedMs)}
           </span>
         )}
@@ -612,7 +619,7 @@ function TurnView({
     <div className="group space-y-2.5">
       <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-slate-400 dark:text-zinc-500">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+          <Bot className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
           <span className="font-semibold text-slate-700 dark:text-zinc-300">
             {turn.role === "system" ? "System" : "Assistant"}
           </span>
@@ -627,9 +634,9 @@ function TurnView({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 opacity-0 transition group-hover:opacity-100">
+        <div className="flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
           {turn.usage && (
-            <span className="font-mono text-[10px]">
+            <span className="font-mono text-[10px] tabular-nums">
               {formatTokens(turn.usage.input_tokens)}→{formatTokens(turn.usage.output_tokens)} tok
             </span>
           )}
@@ -711,7 +718,7 @@ function LiveTurnView({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2 px-0.5 text-[11px] text-slate-400 dark:text-zinc-500">
-        <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-400" />
+        <Bot className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
         <span className="font-semibold text-slate-800 dark:text-zinc-200">Assistant</span>
         <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] dark:bg-zinc-900">
           {liveTurn.model}
@@ -825,7 +832,7 @@ function PermissionBanner({
   const risk = riskBadgeMeta(request.riskLevel);
 
   return (
-    <div className="shrink-0 border-t border-amber-500/40 bg-amber-500/8 px-4 py-3 backdrop-blur dark:bg-amber-950/35">
+    <div className="shrink-0 border-t border-amber-500/40 bg-amber-50 px-4 py-3 dark:bg-amber-950/40">
       <div className="mx-auto max-w-4xl space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-amber-400" />
@@ -1088,6 +1095,8 @@ function PowerComposer({
   routingStrategy,
   onChangeRoutingStrategy,
   models,
+  gatewayMode = "built_in",
+  directAnthropicApiKey,
   workspacePath,
   fileTree,
   projectContext,
@@ -1097,6 +1106,8 @@ function PowerComposer({
   onCompactSession,
   onQuickWebSearch,
   onOpenHubKeys,
+  onOpenSettings,
+  onNotifyMissingKey,
 }: AgentCanvasProps) {
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
@@ -1104,6 +1115,7 @@ function PowerComposer({
   const [showUnkeyedModels, setShowUnkeyedModels] = useState(false);
   const [collapsedModelGroups, setCollapsedModelGroups] = useState<Record<string, boolean>>({});
   const [isDragOver, setIsDragOver] = useState(false);
+  const [missingKeyPulse, setMissingKeyPulse] = useState(false);
   const [autocompleteIdx, setAutocompleteIdx] = useState(0);
   const [dismissedDraft, setDismissedDraft] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1345,6 +1357,18 @@ function PowerComposer({
     }
   };
 
+  const missingKey = useMemo(
+    () =>
+      getModelKeyRequirement({
+        selectedModel,
+        models,
+        gatewayMode,
+        directAnthropicApiKey,
+        backend: selectedBackend,
+      }),
+    [selectedModel, models, gatewayMode, directAnthropicApiKey, selectedBackend],
+  );
+
   const handleSubmit = async () => {
     const text = composerDraft.trim();
     if (!text && attachments.length === 0) return;
@@ -1356,6 +1380,12 @@ function PowerComposer({
     if (text === "/help") {
       onChangeComposerDraft("");
       await onSendMessage([], "/help");
+      return;
+    }
+    if (missingKey.blocked) {
+      setMissingKeyPulse(true);
+      setTimeout(() => setMissingKeyPulse(false), 900);
+      onNotifyMissingKey?.(missingKey);
       return;
     }
 
@@ -1452,7 +1482,7 @@ function PowerComposer({
     return { key: p || "gateway", label: clean, dot: "#94a3b8" };
   };
 
-  const { groupedModels, hiddenUnkeyedCount, selectedModelUnkeyed, hasModelQuery } = useMemo(() => {
+  const { groupedModels, hiddenUnkeyedCount, hasModelQuery } = useMemo(() => {
     const q = modelQuery.trim().toLowerCase();
     const map = new Map<string, ModelInfo>();
     for (const m of models) map.set(m.id, m);
@@ -1537,16 +1567,12 @@ function PowerComposer({
     });
     groups.push(...sortedProviders);
 
-    const selectedEntry = !pinnedModelIds.includes(selectedModel)
-      ? map.get(selectedModel)
-      : undefined;
     return {
       groupedModels: groups,
       hiddenUnkeyedCount: unkeyedCount,
-      selectedModelUnkeyed: Boolean(selectedEntry && selectedEntry.available === false),
       hasModelQuery: Boolean(q),
     };
-  }, [models, modelQuery, selectedModel, showUnkeyedModels]);
+  }, [models, modelQuery, showUnkeyedModels]);
 
   const activePermOpt =
     PERMISSION_MODE_OPTIONS.find((p) => p.value === permissionMode) ?? PERMISSION_MODE_OPTIONS[0];
@@ -1578,7 +1604,7 @@ function PowerComposer({
       <div className="relative mx-auto max-w-4xl">
         {/* Autocomplete Popup (`/` or `@`) */}
         {autocompleteItems.length > 0 && (
-          <div className="absolute bottom-full left-0 z-40 mb-1.5 max-h-60 w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="absolute bottom-full left-0 z-40 mb-1.5 max-h-60 w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
             {autocompleteItems.map((item, idx) => (
               <button
                 key={item.id}
@@ -1619,7 +1645,7 @@ function PowerComposer({
           }`}
         >
           {isDragOver && (
-            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-sky-500 bg-sky-500/10 backdrop-blur-[1px]">
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-sky-500 bg-sky-500/12">
               <span className="rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-sky-700 shadow-sm dark:bg-zinc-900/95 dark:text-sky-300">
                 Drop images or files to attach
               </span>
@@ -1662,6 +1688,52 @@ function PowerComposer({
             </div>
           )}
 
+          {/* Missing API Key Warning Banner */}
+          {missingKey.blocked && (
+            <div
+              role="alert"
+              className={`flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/35 bg-amber-500/12 px-3 py-2 text-[11.5px] text-amber-900 transition dark:bg-amber-500/10 dark:text-amber-200 ${
+                missingKeyPulse ? "ring-2 ring-inset ring-amber-500/70" : ""
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="min-w-0">
+                  <span className="font-semibold">{missingKey.title}</span>
+                  <span className="ml-1.5 opacity-85">{missingKey.detail}</span>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {missingKey.openSettings ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenSettings?.()}
+                    className="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-amber-500"
+                  >
+                    Open Settings
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenHubKeys?.(missingKey.provider)}
+                    className="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-amber-500"
+                  >
+                    Add API Key
+                  </button>
+                )}
+                {missingKey.canSwitchToAuto && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeModel("auto")}
+                    className="rounded-md border border-amber-600/40 bg-white/80 px-2 py-1 text-[11px] font-medium text-amber-900 transition hover:bg-white dark:border-amber-400/35 dark:bg-zinc-900/80 dark:text-amber-200 dark:hover:bg-zinc-800"
+                  >
+                    Switch to Auto
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Input Textarea */}
           <textarea
             ref={textareaRef}
@@ -1673,7 +1745,7 @@ function PowerComposer({
             }}
             onKeyDown={handleKeyDown}
             rows={2}
-            placeholder="Ask anything… paste images/files, type / for commands, @ for files"
+            placeholder="Write a message, paste files, or type / for commands"
             className="w-full resize-none bg-transparent px-3.5 pb-1.5 pt-3 text-[13.5px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
           />
 
@@ -1697,25 +1769,35 @@ function PowerComposer({
                   type="button"
                   onClick={() => setModelPickerOpen((v) => !v)}
                   className={`inline-flex h-7 max-w-[180px] items-center gap-1 rounded-md border px-2 font-mono text-[11px] font-medium transition ${
-                    isAutoModel
-                      ? "border-violet-500/35 bg-violet-500/10 text-violet-700 hover:border-violet-500/55 dark:border-violet-400/30 dark:bg-violet-500/12 dark:text-violet-200"
-                      : "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/55 dark:border-sky-400/30 dark:bg-sky-500/12 dark:text-sky-200"
+                    missingKey.blocked
+                      ? "border-amber-500/50 bg-amber-500/15 text-amber-800 hover:border-amber-500/75 dark:border-amber-400/45 dark:bg-amber-500/15 dark:text-amber-200"
+                      : isAutoModel
+                        ? "border-violet-500/35 bg-violet-500/10 text-violet-700 hover:border-violet-500/55 dark:border-violet-400/30 dark:bg-violet-500/12 dark:text-violet-200"
+                        : "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/55 dark:border-sky-400/30 dark:bg-sky-500/12 dark:text-sky-200"
                   }`}
-                  title={`Model: ${selectedModel} (${models.length} available)`}
+                  title={
+                    missingKey.blocked
+                      ? missingKey.title
+                      : `Model: ${selectedModel} (${models.length} available)`
+                  }
                 >
-                  <Sparkles
-                    className={`h-3 w-3 shrink-0 ${
-                      isAutoModel
-                        ? "text-violet-500 dark:text-violet-400"
-                        : "text-sky-500 dark:text-sky-400"
-                    }`}
-                  />
+                  {missingKey.blocked ? (
+                    <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                  ) : (
+                    <Route
+                      className={`h-3 w-3 shrink-0 ${
+                        isAutoModel
+                          ? "text-violet-500 dark:text-violet-400"
+                          : "text-sky-500 dark:text-sky-400"
+                      }`}
+                    />
+                  )}
                   <span className="truncate">{selectedModel}</span>
                   <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
                 </button>
 
                 {modelPickerOpen && (
-                  <div className="absolute bottom-full left-0 z-50 mb-1.5 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+                  <div className="absolute bottom-full left-0 z-50 mb-1.5 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
                     <div className="border-b border-slate-200 p-2 dark:border-zinc-800">
                       <div className="relative">
                         <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -1758,7 +1840,7 @@ function PowerComposer({
                                     ),
                                   }))
                                 }
-                                className="sticky top-0 z-10 flex w-full items-center gap-1.5 rounded-md bg-white/95 px-2 py-1 text-left backdrop-blur-sm transition hover:bg-slate-100 dark:bg-zinc-900/95 dark:hover:bg-zinc-800/80"
+                                className="sticky top-0 z-10 flex w-full items-center gap-1.5 rounded-md bg-white px-2 py-1 text-left transition-colors hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800/80"
                               >
                                 {collapsed ? (
                                   <ChevronRight className="h-3 w-3 shrink-0 text-slate-400 dark:text-zinc-500" />
@@ -1769,15 +1851,15 @@ function PowerComposer({
                                   className="h-2 w-2 shrink-0 rounded-full"
                                   style={{ backgroundColor: grp.dot }}
                                 />
-                                <span className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                                <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-600 dark:text-zinc-300">
                                   {grp.label}
                                 </span>
                                 {grp.allUnkeyed && (
-                                  <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-0 text-[8.5px] font-semibold uppercase text-amber-600 dark:text-amber-400">
+                                  <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-0 text-[9px] font-medium text-amber-600 dark:text-amber-400">
                                     No key
                                   </span>
                                 )}
-                                <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0 font-mono text-[9.5px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0 font-mono text-[9.5px] font-medium tabular-nums text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
                                   {grp.models.length}
                                 </span>
                               </button>
@@ -1799,26 +1881,36 @@ function PowerComposer({
                                         key={`${grp.key}:${m.id}`}
                                         type="button"
                                         onClick={() => {
-                                          if (unkeyed) {
-                                            setModelPickerOpen(false);
-                                            onOpenHubKeys?.();
-                                            return;
-                                          }
-                                          onChangeModel(m.id);
+                                          const hasKeyedDuplicate =
+                                            unkeyed &&
+                                            models.some(
+                                              (other) =>
+                                                other.id === m.id &&
+                                                other.provider !== m.provider &&
+                                                other.available !== false,
+                                            );
+                                          const targetModel =
+                                            hasKeyedDuplicate && m.provider
+                                              ? `${m.provider}:${m.id}`
+                                              : m.id;
+                                          onChangeModel(targetModel);
                                           setModelPickerOpen(false);
                                         }}
                                         className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition ${
-                                          selectedModel === m.id
+                                          selectedModel === m.id ||
+                                          selectedModel === `${m.provider}:${m.id}`
                                             ? grp.isSmart
                                               ? "border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-200"
-                                              : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-200"
+                                              : unkeyed
+                                                ? "border-amber-500/45 bg-amber-500/12 text-amber-800 dark:text-amber-200"
+                                                : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-200"
                                             : unkeyed
-                                              ? "border-transparent opacity-60 hover:bg-amber-500/10"
+                                              ? "border-transparent opacity-75 hover:bg-amber-500/10"
                                               : "border-transparent hover:bg-slate-100 dark:hover:bg-zinc-800"
                                         }`}
                                         title={
                                           unkeyed
-                                            ? "No enabled API key for this provider — click to open FreeLLM Hub"
+                                            ? "No API key configured for this provider yet. Select to view requirements"
                                             : undefined
                                         }
                                       >
@@ -1828,7 +1920,7 @@ function PowerComposer({
                                               {m.id}
                                             </span>
                                             {unkeyed && (
-                                              <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-[8.5px] font-semibold uppercase text-amber-600 dark:text-amber-400">
+                                              <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-[9px] font-medium text-amber-600 dark:text-amber-400">
                                                 No key
                                               </span>
                                             )}
@@ -1859,49 +1951,33 @@ function PowerComposer({
                       )}
                     </div>
                     {hiddenUnkeyedCount > 0 && (
-                      <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10.5px] text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
-                        <span>
-                          {showUnkeyedModels
-                            ? `Showing ${hiddenUnkeyedCount} unkeyed model(s)`
-                            : `${hiddenUnkeyedCount} unkeyed hidden`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowUnkeyedModels((v) => !v)}
-                          className="font-medium text-sky-600 hover:underline dark:text-sky-400"
-                        >
-                          {showUnkeyedModels
-                            ? "Hide unkeyed"
-                            : `Show ${hiddenUnkeyedCount} unkeyed`}
-                        </button>
+                      <div className="space-y-1 border-t border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10.5px] text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+                        <div className="flex items-center justify-between">
+                          <span>
+                            {showUnkeyedModels
+                              ? `Showing ${hiddenUnkeyedCount} unkeyed model(s)`
+                              : `${hiddenUnkeyedCount} unkeyed hidden`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowUnkeyedModels((v) => !v)}
+                            className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                          >
+                            {showUnkeyedModels
+                              ? "Hide unkeyed"
+                              : `Show ${hiddenUnkeyedCount} unkeyed`}
+                          </button>
+                        </div>
+                        {showUnkeyedModels && (
+                          <div className="text-[9.5px] text-slate-400 dark:text-zinc-500">
+                            Unkeyed models can be selected to view requirements; add an API key before sending.
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
               </div>
-
-              {selectedModelUnkeyed && (
-                <div className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
-                  <AlertTriangle className="h-3 w-3 shrink-0" />
-                  <button
-                    type="button"
-                    onClick={() => onOpenHubKeys?.()}
-                    className="hover:underline"
-                    title="Open FreeLLM Hub to add an API key for this model"
-                  >
-                    Add key
-                  </button>
-                  <span className="opacity-50">/</span>
-                  <button
-                    type="button"
-                    onClick={() => onChangeModel("auto")}
-                    className="hover:underline"
-                    title="Switch to auto router across enabled providers"
-                  >
-                    Switch to Auto
-                  </button>
-                </div>
-              )}
 
               {/* Backend Toggle */}
               <div className="inline-flex h-7 overflow-hidden rounded-md border border-slate-200 text-[10.5px] dark:border-zinc-700">
@@ -2063,7 +2139,8 @@ function PowerComposer({
                 </button>
               ) : (
                 (() => {
-                  const canSend = Boolean(composerDraft.trim() || attachments.length > 0);
+                  const hasInput = Boolean(composerDraft.trim() || attachments.length > 0);
+                  const canSend = !missingKey.blocked && hasInput;
                   return (
                     <button
                       type="button"
@@ -2074,7 +2151,11 @@ function PowerComposer({
                           ? "af-btn-send active:scale-[0.98]"
                           : "cursor-not-allowed border border-slate-300/80 bg-slate-200/80 text-slate-400 dark:border-zinc-700/80 dark:bg-zinc-800/80 dark:text-zinc-500"
                       }`}
-                      title="Send message (Enter / Ctrl+Enter)"
+                      title={
+                        missingKey.blocked
+                          ? "Add an API key for this model before sending"
+                          : "Send message (Enter / Ctrl+Enter)"
+                      }
                       aria-label="Send message"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
