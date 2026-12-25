@@ -7,6 +7,7 @@ import {
   AtSign,
   Bot,
   Brain,
+  Check,
   ChevronDown,
   ChevronRight,
   Cpu,
@@ -21,8 +22,10 @@ import {
   RotateCcw,
   Route,
   Search,
+  Shield,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Square,
   Terminal,
   Wrench,
@@ -1077,6 +1080,270 @@ async function payloadsToComposerAttachments(
   return loaded;
 }
 
+type ComposerMenuId = "model" | "permission" | "thinking" | "routing" | null;
+
+interface ComposerPopoverOption<T extends string> {
+  value: T;
+  label: string;
+  description?: string;
+  meta?: string;
+  dotClass?: string;
+}
+
+function ComposerOptionPopover<T extends string>({
+  isOpen,
+  onToggle,
+  ariaLabel,
+  title,
+  triggerClassName,
+  icon,
+  label,
+  heading,
+  options,
+  value,
+  onSelect,
+  align = "left",
+  widthClass = "w-60",
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+  title?: string;
+  triggerClassName: string;
+  icon: React.ReactNode;
+  label: string;
+  heading: string;
+  options: ComposerPopoverOption<T>[];
+  value: T;
+  onSelect: (val: T) => void;
+  align?: "left" | "right";
+  widthClass?: string;
+}) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        title={title}
+        className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium transition-colors focus:outline-none ${triggerClassName}`}
+      >
+        {icon}
+        <span className="whitespace-nowrap">{label}</span>
+        <ChevronDown
+          className={`h-3 w-3 shrink-0 opacity-60 transition-transform ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label={heading}
+          className={`absolute bottom-full z-50 mb-1.5 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.35)] ${widthClass} ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <div className="px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            {heading}
+          </div>
+          <div className="space-y-0.5">
+            {options.map((opt) => {
+              const selected = opt.value === value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => onSelect(opt.value)}
+                  className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
+                    selected
+                      ? "bg-slate-100 text-slate-900 dark:bg-zinc-800 dark:text-zinc-100"
+                      : "text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+                  }`}
+                >
+                  {opt.dotClass && (
+                    <span
+                      className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${opt.dotClass}`}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-medium">{opt.label}</span>
+                      {opt.meta && (
+                        <span className="shrink-0 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500">
+                          {opt.meta}
+                        </span>
+                      )}
+                    </div>
+                    {opt.description && (
+                      <div className="mt-0.5 text-[10.5px] leading-snug text-slate-500 dark:text-zinc-400">
+                        {opt.description}
+                      </div>
+                    )}
+                  </div>
+                  <Check
+                    className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                      selected
+                        ? "text-[var(--af-accent)] opacity-100"
+                        : "opacity-0"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PERMISSION_TRIGGER_META: Record<
+  PermissionMode,
+  { short: string; className: string; dotClass: string }
+> = {
+  default: {
+    short: "Ask",
+    className:
+      "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
+    dotClass: "bg-slate-400 dark:bg-zinc-500",
+  },
+  accept_edits: {
+    short: "Edits",
+    className:
+      "bg-sky-500/12 text-sky-700 hover:bg-sky-500/18 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/22",
+    dotClass: "bg-sky-500 dark:bg-sky-400",
+  },
+  plan: {
+    short: "Plan",
+    className:
+      "bg-violet-500/12 text-violet-700 hover:bg-violet-500/18 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/22",
+    dotClass: "bg-violet-500 dark:bg-violet-400",
+  },
+  auto: {
+    short: "Auto",
+    className:
+      "bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/18 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/22",
+    dotClass: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  bypass_permissions: {
+    short: "Bypass",
+    className:
+      "bg-rose-500/12 text-rose-700 hover:bg-rose-500/18 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/22",
+    dotClass: "bg-rose-500 dark:bg-rose-400",
+  },
+};
+
+const THINKING_TRIGGER_META: Record<
+  ThinkingEffort,
+  { short: string; className: string; dotClass: string; desc: string }
+> = {
+  off: {
+    short: "Think",
+    className:
+      "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
+    dotClass: "bg-slate-400 dark:bg-zinc-500",
+    desc: "Fast response without extended reasoning",
+  },
+  low: {
+    short: "Low",
+    className:
+      "bg-indigo-500/12 text-indigo-700 hover:bg-indigo-500/18 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/22",
+    dotClass: "bg-indigo-500 dark:bg-indigo-400",
+    desc: "Brief reasoning for routine tasks",
+  },
+  medium: {
+    short: "Med",
+    className:
+      "bg-violet-500/12 text-violet-700 hover:bg-violet-500/18 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/22",
+    dotClass: "bg-violet-500 dark:bg-violet-400",
+    desc: "Balanced depth for coding and analysis",
+  },
+  high: {
+    short: "High",
+    className:
+      "bg-fuchsia-500/12 text-fuchsia-700 hover:bg-fuchsia-500/18 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:hover:bg-fuchsia-500/22",
+    dotClass: "bg-fuchsia-500 dark:bg-fuchsia-400",
+    desc: "Deep reasoning for complex architecture",
+  },
+  max: {
+    short: "Max",
+    className:
+      "bg-fuchsia-500/16 text-fuchsia-700 hover:bg-fuchsia-500/24 dark:bg-fuchsia-500/20 dark:text-fuchsia-300 dark:hover:bg-fuchsia-500/28",
+    dotClass: "bg-fuchsia-600 dark:bg-fuchsia-300",
+    desc: "Maximum reasoning budget",
+  },
+};
+
+type RoutingMenuValue = "smart" | RoutingStrategy;
+
+const ROUTING_POPOVER_OPTIONS: ComposerPopoverOption<RoutingMenuValue>[] = [
+  {
+    value: "smart",
+    label: "Smart",
+    description: "Use workspace default routing policy",
+    dotClass: "bg-indigo-500 dark:bg-indigo-400",
+  },
+  {
+    value: "priority",
+    label: "Priority",
+    description: "Follow configured provider priority order",
+    dotClass: "bg-sky-500 dark:bg-sky-400",
+  },
+  {
+    value: "balanced",
+    label: "Balanced",
+    description: "Balance latency, quality, and quota",
+    dotClass: "bg-teal-500 dark:bg-teal-400",
+  },
+  {
+    value: "speed",
+    label: "Speed",
+    description: "Prefer lowest time-to-first-token",
+    dotClass: "bg-cyan-500 dark:bg-cyan-400",
+  },
+  {
+    value: "quality",
+    label: "Quality",
+    description: "Prefer strongest available reasoning model",
+    dotClass: "bg-violet-500 dark:bg-violet-400",
+  },
+  {
+    value: "cost",
+    label: "Cost",
+    description: "Prefer free-tier and lowest-cost routes",
+    dotClass: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  {
+    value: "custom",
+    label: "Custom",
+    description: "Use custom gateway routing rules",
+    dotClass: "bg-rose-500 dark:bg-rose-400",
+  },
+];
+
+const ROUTING_TRIGGER_CLASS: Record<RoutingMenuValue, string> = {
+  smart:
+    "text-indigo-700 hover:bg-indigo-500/12 dark:text-indigo-300 dark:hover:bg-indigo-500/15",
+  priority:
+    "bg-sky-500/12 text-sky-700 hover:bg-sky-500/18 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/22",
+  balanced:
+    "bg-teal-500/12 text-teal-700 hover:bg-teal-500/18 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/22",
+  speed:
+    "bg-cyan-500/12 text-cyan-700 hover:bg-cyan-500/18 dark:bg-cyan-500/15 dark:text-cyan-300 dark:hover:bg-cyan-500/22",
+  quality:
+    "bg-violet-500/12 text-violet-700 hover:bg-violet-500/18 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/22",
+  cost:
+    "bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/18 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/22",
+  custom:
+    "bg-rose-500/12 text-rose-700 hover:bg-rose-500/18 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/22",
+};
+
 function PowerComposer({
   composerDraft,
   onChangeComposerDraft,
@@ -1110,7 +1377,7 @@ function PowerComposer({
   onNotifyMissingKey,
 }: AgentCanvasProps) {
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
-  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<ComposerMenuId>(null);
   const [modelQuery, setModelQuery] = useState("");
   const [showUnkeyedModels, setShowUnkeyedModels] = useState(false);
   const [collapsedModelGroups, setCollapsedModelGroups] = useState<Record<string, boolean>>({});
@@ -1119,17 +1386,28 @@ function PowerComposer({
   const [autocompleteIdx, setAutocompleteIdx] = useState(0);
   const [dismissedDraft, setDismissedDraft] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const modelPickerRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if (modelPickerRef.current && !modelPickerRef.current.contains(e.target as Node)) {
-        setModelPickerOpen(false);
+    if (!openMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
       }
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, []);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
 
   // Listen for native OS file drops via Tauri v2 window drag-drop events
   useEffect(() => {
@@ -1576,28 +1854,29 @@ function PowerComposer({
 
   const activePermOpt =
     PERMISSION_MODE_OPTIONS.find((p) => p.value === permissionMode) ?? PERMISSION_MODE_OPTIONS[0];
+  const permMeta = PERMISSION_TRIGGER_META[permissionMode];
+  const thinkMeta = THINKING_TRIGGER_META[thinkingEffort];
+  const activeRoutingValue: RoutingMenuValue = routingStrategy ?? "smart";
+  const activeRoutingLabel =
+    ROUTING_POPOVER_OPTIONS.find((o) => o.value === activeRoutingValue)?.label ?? "Smart";
   const isAutoModel = selectedModel === "auto";
-  const thinkingPillClass =
-    thinkingEffort === "off"
-      ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-violet-500/35 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300"
-      : thinkingEffort === "low"
-        ? "border-indigo-500/35 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/35 dark:text-indigo-300"
-        : thinkingEffort === "medium"
-          ? "border-violet-500/40 bg-violet-500/14 text-violet-700 dark:border-violet-400/35 dark:text-violet-300"
-          : "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-700 dark:border-fuchsia-400/40 dark:text-fuchsia-300";
-  const routingPillClass = !routingStrategy
-    ? "border-indigo-500/35 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/12 dark:text-indigo-300"
-    : routingStrategy === "priority"
-      ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:text-sky-300"
-      : routingStrategy === "balanced"
-        ? "border-teal-500/40 bg-teal-500/12 text-teal-700 dark:border-teal-400/35 dark:text-teal-300"
-        : routingStrategy === "speed"
-          ? "border-cyan-500/40 bg-cyan-500/12 text-cyan-700 dark:border-cyan-400/35 dark:text-cyan-300"
-          : routingStrategy === "quality"
-            ? "border-violet-500/40 bg-violet-500/12 text-violet-700 dark:border-violet-400/35 dark:text-violet-300"
-            : routingStrategy === "cost"
-              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
-              : "border-pink-500/40 bg-pink-500/12 text-pink-700 dark:border-pink-400/35 dark:text-pink-300";
+  const permissionOptions: ComposerPopoverOption<PermissionMode>[] = PERMISSION_MODE_OPTIONS.map(
+    (opt) => ({
+      value: opt.value,
+      label: opt.label,
+      description: opt.description,
+      dotClass: PERMISSION_TRIGGER_META[opt.value].dotClass,
+    }),
+  );
+  const thinkingOptions: ComposerPopoverOption<ThinkingEffort>[] = THINKING_EFFORT_OPTIONS.map(
+    (opt) => ({
+      value: opt.value,
+      label: opt.label,
+      description: THINKING_TRIGGER_META[opt.value].desc,
+      meta: opt.budgetTokens ? `${Math.round(opt.budgetTokens / 1024)}K` : undefined,
+      dotClass: THINKING_TRIGGER_META[opt.value].dotClass,
+    }),
+  );
 
   return (
     <div className="relative shrink-0 border-t border-slate-200 bg-slate-50/70 px-3 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
@@ -1750,13 +2029,16 @@ function PowerComposer({
           />
 
           {/* Controls Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-1 px-2 pb-2 pt-1">
+          <div
+            ref={toolbarRef}
+            className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 pt-1"
+          >
             <div className="flex min-w-0 flex-wrap items-center gap-1">
-              {/* Attach file/image */}
+              {/* Cluster 1: Attach, Model Picker, Recessed Engine Switch */}
               <button
                 type="button"
                 onClick={() => void handleAttach()}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-indigo-500/10 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-indigo-500/10 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
                 title="Attach image or text document"
                 aria-label="Attach image or text document"
               >
@@ -1764,16 +2046,20 @@ function PowerComposer({
               </button>
 
               {/* Model Picker */}
-              <div className="relative" ref={modelPickerRef}>
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setModelPickerOpen((v) => !v)}
-                  className={`inline-flex h-7 max-w-[180px] items-center gap-1 rounded-md border px-2 font-mono text-[11px] font-medium transition ${
+                  onClick={() =>
+                    setOpenMenu((cur) => (cur === "model" ? null : "model"))
+                  }
+                  aria-haspopup="listbox"
+                  aria-expanded={openMenu === "model"}
+                  className={`inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-lg px-2.5 font-mono text-[11px] font-medium transition-colors ${
                     missingKey.blocked
-                      ? "border-amber-500/50 bg-amber-500/15 text-amber-800 hover:border-amber-500/75 dark:border-amber-400/45 dark:bg-amber-500/15 dark:text-amber-200"
+                      ? "bg-amber-500/15 text-amber-800 hover:bg-amber-500/22 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
                       : isAutoModel
-                        ? "border-violet-500/35 bg-violet-500/10 text-violet-700 hover:border-violet-500/55 dark:border-violet-400/30 dark:bg-violet-500/12 dark:text-violet-200"
-                        : "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/55 dark:border-sky-400/30 dark:bg-sky-500/12 dark:text-sky-200"
+                        ? "bg-violet-500/12 text-violet-700 hover:bg-violet-500/18 dark:bg-violet-500/15 dark:text-violet-200 dark:hover:bg-violet-500/25"
+                        : "bg-sky-500/12 text-sky-700 hover:bg-sky-500/18 dark:bg-sky-500/15 dark:text-sky-200 dark:hover:bg-sky-500/25"
                   }`}
                   title={
                     missingKey.blocked
@@ -1782,21 +2068,25 @@ function PowerComposer({
                   }
                 >
                   {missingKey.blocked ? (
-                    <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                   ) : (
                     <Route
-                      className={`h-3 w-3 shrink-0 ${
+                      className={`h-3.5 w-3.5 shrink-0 ${
                         isAutoModel
-                          ? "text-violet-500 dark:text-violet-400"
-                          : "text-sky-500 dark:text-sky-400"
+                          ? "text-violet-600 dark:text-violet-400"
+                          : "text-sky-600 dark:text-sky-400"
                       }`}
                     />
                   )}
                   <span className="truncate">{selectedModel}</span>
-                  <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
+                  <ChevronDown
+                    className={`h-3 w-3 shrink-0 opacity-60 transition-transform ${
+                      openMenu === "model" ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
-                {modelPickerOpen && (
+                {openMenu === "model" && (
                   <div className="absolute bottom-full left-0 z-50 mb-1.5 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
                     <div className="border-b border-slate-200 p-2 dark:border-zinc-800">
                       <div className="relative">
@@ -1809,7 +2099,7 @@ function PowerComposer({
                           onKeyDown={(e) => {
                             if (e.key === "Escape") {
                               e.preventDefault();
-                              setModelPickerOpen(false);
+                              setOpenMenu(null);
                             }
                           }}
                           placeholder={`Search ${models.length} models by name or provider…`}
@@ -1894,9 +2184,9 @@ function PowerComposer({
                                               ? `${m.provider}:${m.id}`
                                               : m.id;
                                           onChangeModel(targetModel);
-                                          setModelPickerOpen(false);
+                                          setOpenMenu(null);
                                         }}
-                                        className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition ${
+                                        className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${
                                           selectedModel === m.id ||
                                           selectedModel === `${m.provider}:${m.id}`
                                             ? grp.isSmart
@@ -1979,20 +2269,25 @@ function PowerComposer({
                 )}
               </div>
 
-              {/* Backend Toggle */}
-              <div className="inline-flex h-7 overflow-hidden rounded-md border border-slate-200 text-[10.5px] dark:border-zinc-700">
+              {/* Recessed Backend Segmented Control */}
+              <div
+                role="group"
+                aria-label="Agent runtime"
+                className="inline-flex h-7 shrink-0 items-center rounded-lg bg-slate-200/75 p-0.5 text-[11px] dark:bg-zinc-950/75"
+              >
                 <button
                   type="button"
                   onClick={() => onChangeBackend("native_rust")}
-                  className={`inline-flex h-full items-center gap-1 px-2 transition ${
+                  aria-pressed={selectedBackend === "native_rust"}
+                  className={`inline-flex h-full items-center gap-1 rounded-md px-2 font-medium transition-colors ${
                     selectedBackend === "native_rust"
-                      ? "bg-amber-500/15 font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
-                      : "text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      ? "bg-white text-amber-700 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
+                      : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                   }`}
                   title="Native Rust agent runtime (direct Built-in FreeLLM engine)"
                 >
                   <Cpu
-                    className={`h-3 w-3 ${
+                    className={`h-3 w-3 shrink-0 ${
                       selectedBackend === "native_rust"
                         ? "text-amber-600 dark:text-amber-400"
                         : ""
@@ -2003,15 +2298,16 @@ function PowerComposer({
                 <button
                   type="button"
                   onClick={() => onChangeBackend("claude_cli")}
-                  className={`inline-flex h-full items-center gap-1 border-l border-slate-200 px-2 transition dark:border-zinc-700 ${
+                  aria-pressed={selectedBackend === "claude_cli"}
+                  className={`inline-flex h-full items-center gap-1 rounded-md px-2 font-medium transition-colors ${
                     selectedBackend === "claude_cli"
-                      ? "bg-cyan-500/15 font-semibold text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300"
-                      : "text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      ? "bg-white text-cyan-700 shadow-xs dark:bg-zinc-800 dark:text-cyan-300"
+                      : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                   }`}
                   title="Claude Code CLI subprocess (stream-json)"
                 >
                   <Bot
-                    className={`h-3 w-3 ${
+                    className={`h-3 w-3 shrink-0 ${
                       selectedBackend === "claude_cli"
                         ? "text-cyan-600 dark:text-cyan-400"
                         : ""
@@ -2021,43 +2317,50 @@ function PowerComposer({
                 </button>
               </div>
 
-              {/* Permission Mode Select */}
-              <select
-                value={permissionMode}
-                onChange={(e) => onChangePermissionMode(e.target.value as PermissionMode)}
-                className={`h-7 rounded-md border px-2 text-[10.5px] font-medium focus:outline-none ${activePermOpt.colorClass}`}
+              {/* Hairline Cluster Divider */}
+              <span className="mx-0.5 hidden h-4 w-px shrink-0 bg-slate-200 sm:block dark:bg-zinc-800" />
+
+              {/* Cluster 2: Custom Popovers & Borderless Ghost Toggles */}
+              <ComposerOptionPopover<PermissionMode>
+                isOpen={openMenu === "permission"}
+                onToggle={() =>
+                  setOpenMenu((cur) => (cur === "permission" ? null : "permission"))
+                }
+                ariaLabel="Permission mode"
                 title={activePermOpt.description}
-              >
-                {PERMISSION_MODE_OPTIONS.map((opt) => (
-                  <option
-                    key={opt.value}
-                    value={opt.value}
-                    className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100"
-                  >
-                    {opt.shortLabel}
-                  </option>
-                ))}
-              </select>
+                triggerClassName={permMeta.className}
+                icon={<Shield className="h-3.5 w-3.5 shrink-0" />}
+                label={permMeta.short}
+                heading="Permission mode"
+                options={permissionOptions}
+                value={permissionMode}
+                onSelect={(val) => {
+                  onChangePermissionMode(val);
+                  setOpenMenu(null);
+                }}
+              />
 
-              {/* Thinking Effort Select */}
-              <select
-                value={thinkingEffort}
-                onChange={(e) => onChangeThinkingEffort(e.target.value as ThinkingEffort)}
-                className={`h-7 rounded-md border px-1.5 text-[10.5px] font-medium transition focus:outline-none ${thinkingPillClass}`}
+              <ComposerOptionPopover<ThinkingEffort>
+                isOpen={openMenu === "thinking"}
+                onToggle={() =>
+                  setOpenMenu((cur) => (cur === "thinking" ? null : "thinking"))
+                }
+                ariaLabel="Thinking effort"
                 title="Thinking effort budget"
-              >
-                {THINKING_EFFORT_OPTIONS.map((opt) => (
-                  <option
-                    key={opt.value}
-                    value={opt.value}
-                    className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100"
-                  >
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                triggerClassName={thinkMeta.className}
+                icon={<Brain className="h-3.5 w-3.5 shrink-0" />}
+                label={thinkMeta.short}
+                heading="Thinking effort"
+                options={thinkingOptions}
+                value={thinkingEffort}
+                onSelect={(val) => {
+                  onChangeThinkingEffort(val);
+                  setOpenMenu(null);
+                }}
+                widthClass="w-56"
+              />
 
-              {/* Web Search Toggle */}
+              {/* Web Search Ghost Toggle */}
               <button
                 type="button"
                 onClick={onToggleWebSearch}
@@ -2065,74 +2368,71 @@ function PowerComposer({
                   e.preventDefault();
                   if (composerDraft.trim()) onQuickWebSearch(composerDraft.trim());
                 }}
-                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-medium transition ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium transition-colors ${
                   enableWebSearch
-                    ? "border-sky-500/45 bg-sky-500/15 text-sky-700 dark:border-sky-400/40 dark:bg-sky-500/15 dark:text-sky-300"
-                    : "border-slate-200 bg-slate-50 text-slate-500 hover:border-sky-500/35 hover:text-sky-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-sky-300"
+                    ? "bg-sky-500/12 text-sky-700 hover:bg-sky-500/18 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/22"
+                    : "text-slate-500 hover:bg-slate-200/70 hover:text-sky-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-sky-300"
                 }`}
                 title="Toggle Web Search server tool (right-click to run quick search on draft)"
                 aria-label="Toggle Web Search"
                 aria-pressed={enableWebSearch}
               >
-                <Globe className="h-3 w-3" />
-                <span className="hidden 2xl:inline">Web</span>
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span className="whitespace-nowrap">Web</span>
+                {enableWebSearch && (
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500 dark:bg-sky-400" />
+                )}
               </button>
 
-              {/* Compression Toggle */}
+              {/* Compression Ghost Toggle */}
               <button
                 type="button"
                 onClick={onToggleCompression}
-                className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-medium transition ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium transition-colors ${
                   enableCompression
-                    ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-300"
-                    : "border-slate-200 bg-slate-50 text-slate-500 hover:border-emerald-500/35 hover:text-emerald-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-emerald-300"
+                    ? "bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/18 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/22"
+                    : "text-slate-500 hover:bg-slate-200/70 hover:text-emerald-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-300"
                 }`}
                 title="Toggle per-turn prompt compression"
                 aria-label="Toggle prompt compression"
                 aria-pressed={enableCompression}
               >
-                <Minimize2 className="h-3 w-3" />
-                <span className="hidden 2xl:inline">Compress</span>
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="whitespace-nowrap">Compress</span>
+                {enableCompression && (
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                )}
               </button>
 
-              {/* Per-turn Routing Strategy */}
-              <select
-                value={routingStrategy ?? ""}
-                onChange={(e) =>
-                  onChangeRoutingStrategy(
-                    (e.target.value || undefined) as RoutingStrategy | undefined,
-                  )
+              <ComposerOptionPopover<RoutingMenuValue>
+                isOpen={openMenu === "routing"}
+                onToggle={() =>
+                  setOpenMenu((cur) => (cur === "routing" ? null : "routing"))
                 }
-                className={`h-7 rounded-md border px-1.5 text-[10.5px] font-medium transition focus:outline-none ${routingPillClass}`}
+                ariaLabel="Routing strategy"
                 title="Per-turn FreeLLMAPI routing strategy override"
-              >
-                <option
-                  value=""
-                  className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100"
-                >
-                  Auto
-                </option>
-                {(["priority", "balanced", "speed", "quality", "cost", "custom"] as const).map(
-                  (s) => (
-                    <option
-                      key={s}
-                      value={s}
-                      className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100"
-                    >
-                      {s}
-                    </option>
-                  ),
-                )}
-              </select>
+                triggerClassName={ROUTING_TRIGGER_CLASS[activeRoutingValue]}
+                icon={<SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />}
+                label={activeRoutingLabel}
+                heading="Routing strategy"
+                options={ROUTING_POPOVER_OPTIONS}
+                value={activeRoutingValue}
+                onSelect={(val) => {
+                  onChangeRoutingStrategy(val === "smart" ? undefined : val);
+                  setOpenMenu(null);
+                }}
+                align="right"
+                widthClass="w-60"
+              />
             </div>
 
-            {/* Right: Send or Stop */}
+            {/* Cluster 3: Send or Stop */}
             <div className="flex shrink-0 items-center gap-1.5">
               {isRunning ? (
                 <button
                   type="button"
                   onClick={onCancelRun}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-500 active:scale-[0.98]"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-500 active:scale-[0.98]"
                 >
                   <Square className="h-3 w-3 fill-current" />
                   <span>Stop</span>
@@ -2146,7 +2446,7 @@ function PowerComposer({
                       type="button"
                       onClick={() => void handleSubmit()}
                       disabled={!canSend}
-                      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
                         canSend
                           ? "af-btn-send active:scale-[0.98]"
                           : "cursor-not-allowed border border-slate-300/80 bg-slate-200/80 text-slate-400 dark:border-zinc-700/80 dark:bg-zinc-800/80 dark:text-zinc-500"
