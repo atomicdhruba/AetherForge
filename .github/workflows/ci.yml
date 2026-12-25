@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: Repository Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check forbidden files are not tracked
+        run: |
+          forbidden=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.encryption-key$|\.db(-wal|-shm)?$|\.log$|^\.cargo/config\.toml$|^rust-toolchain\.toml$|\.(exe|dll|so|dylib|pdb|rlib)$' | grep -v '\.env\.example$' || true)
+          if [ -n "$forbidden" ]; then
+            echo "::error::Forbidden local or secret files are tracked in git:"
+            echo "$forbidden"
+            exit 1
+          fi
+          echo "Repository hygiene check passed."
+
+  frontend:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  rust:
+    name: Rust Clippy & Tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
+      - name: Tests
+        run: cargo test --workspace

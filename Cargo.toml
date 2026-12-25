@@ -1,0 +1,67 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ucc-core",
+    "crates/ucc-gateway",
+    "crates/ucc-tools",
+    "crates/ucc-agent",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+# Internal crates
+ucc-core = { path = "crates/ucc-core" }
+ucc-gateway = { path = "crates/ucc-gateway" }
+ucc-tools = { path = "crates/ucc-tools" }
+ucc-agent = { path = "crates/ucc-agent" }
+
+# Async & networking
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+futures-util = "0.3"
+url = "2"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+
+# Serialization & identifiers
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+sha2 = "0.10"
+aes-gcm = "0.10"
+typenum = "1.17"
+hex = "0.4"
+rand = "0.9"
+
+# Errors & observability
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Storage, files, search, diff, PTY, AST, Windows sandbox
+rusqlite = { version = "0.32", features = ["bundled"] }
+portable-pty = "0.9"
+ignore = "0.4"
+regex = "1"
+similar = "2"
+tree-sitter = "0.24"
+tree-sitter-rust = "0.23"
+tree-sitter-typescript = "0.23"
+tree-sitter-javascript = "0.23"
+tree-sitter-python = "0.23"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+# Tauri v2
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-build = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"

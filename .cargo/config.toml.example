@@ -1,0 +1,17 @@
+# Optional Windows GNU + LLVM-MinGW linker configuration.
+# Copy this file to `.cargo/config.toml` if your Windows machine does not have
+# MSVC Build Tools (`link.exe`) installed and you build with
+# `stable-x86_64-pc-windows-gnu` + LLVM-MinGW (`clang`, `lld`, `dlltool`, `windres`).
+#
+# GNU ld 2.44 in rust-mingw can produce a crashing PE32+ binary (0xc0000005 DEP
+# violation) for tauri's large build_script_build.exe. Linking with LLVM-MinGW
+# clang + lld while supplying rust-mingw's self-contained libdir fixes linking.
+# Replace `<USERNAME>` with your Windows username (or set your rustup home path).
+
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-clang.exe"
+rustflags = [
+    "-C", "link-self-contained=yes",
+    "-C", "link-arg=-fuse-ld=lld",
+    "-L", "native=C:\\Users\\<USERNAME>\\.rustup\\toolchains\\stable-x86_64-pc-windows-gnu\\lib\\rustlib\\x86_64-pc-windows-gnu\\lib\\self-contained",
+]

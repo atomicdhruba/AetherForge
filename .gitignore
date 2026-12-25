@@ -1,0 +1,46 @@
+# Build artifacts
+/target
+/dist
+/node_modules
+/src-tauri/gen
+/coverage
+
+# Machine-local Rust toolchain/linker configuration (keep .cargo/config.toml.example tracked)
+/.cargo/config.toml
+/rust-toolchain.toml
+
+# Local secrets, environment files & encrypted vault keys
+.env
+.env.*
+!.env.example
+.encryption-key
+*.pem
+*.key
+
+# Local SQLite databases & sidecars
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Logs, scratch & temporary files
+*.log
+*.bak
+*.tmp
+*.swp
+*.swo
+/scratch
+/.scratch
+/tmp
+
+# IDE & editor noise
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

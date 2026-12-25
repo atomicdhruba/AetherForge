@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "@xterm/xterm/css/xterm.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   AetherForge Semantic Theme Tokens (Dark: Obsidian Amber · Light: Polar Daylight)
+   ============================================================================ */
+
+:root,
+html[data-theme="obsidian_ember"] {
+  color-scheme: dark;
+  --af-bg-canvas: #09090b;
+  --af-bg-surface: #111114;
+  --af-bg-elevated: #18181c;
+  --af-border: #27272a;
+  --af-text: #f4f4f5;
+  --af-muted: #a1a1aa;
+  --af-accent: #f59e0b;
+  --af-accent-hover: #fbbf24;
+  --af-accent-soft: rgba(245, 158, 11, 0.16);
+  --af-accent-border: rgba(245, 158, 11, 0.42);
+  --af-accent-fg: #09090b;
+  --af-secondary: #10b981;
+  --af-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+}
+
+html[data-theme="polar_daylight"],
+html.light {
+  color-scheme: light;
+  --af-bg-canvas: #f8fafc;
+  --af-bg-surface: #ffffff;
+  --af-bg-elevated: #f1f5f9;
+  --af-border: #e2e8f0;
+  --af-text: #0f172a;
+  --af-muted: #64748b;
+  --af-accent: #2563eb;
+  --af-accent-hover: #3b82f6;
+  --af-accent-soft: rgba(37, 99, 235, 0.12);
+  --af-accent-border: rgba(37, 99, 235, 0.36);
+  --af-accent-fg: #ffffff;
+  --af-secondary: #0284c7;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-color: var(--af-bg-canvas);
+  color: var(--af-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--af-font-mono);
+}
+
+/* Accent Utility Classes driven by Active Theme */
+.af-btn-accent {
+  background-color: var(--af-accent);
+  color: var(--af-accent-fg);
+}
+.af-btn-accent:hover:not(:disabled) {
+  background-color: var(--af-accent-hover);
+}
+.af-accent-text {
+  color: var(--af-accent);
+}
+.af-accent-soft {
+  background-color: var(--af-accent-soft);
+  color: var(--af-accent);
+  border-color: var(--af-accent-border);
+}
+.af-accent-badge {
+  background: linear-gradient(135deg, var(--af-accent), var(--af-secondary));
+  color: var(--af-accent-fg);
+}
+
+/* Crisp thin IDE scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--af-accent);
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: var(--af-accent);
+}
+
+/* Resize handle aesthetics */
+.ucc-resize-x {
+  cursor: col-resize;
+  transition: background-color 120ms ease;
+}
+.ucc-resize-x:hover,
+.ucc-resize-x:active {
+  background-color: var(--af-accent);
+}
+
+.ucc-resize-y {
+  cursor: row-resize;
+  transition: background-color 120ms ease;
+}
+.ucc-resize-y:hover,
+.ucc-resize-y:active {
+  background-color: var(--af-accent);
+}
+
+/* Streaming cursor & subtle pulsing */
+@keyframes ucc-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.ucc-stream-cursor::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  border-radius: 1px;
+  background-color: var(--af-accent);
+  animation: ucc-blink 0.9s infinite;
+}
+
+/* Ensure xterm fills flex parent cleanly */
+.xterm {
+  height: 100%;
+  padding: 6px 8px;
+}
+.xterm-viewport {
+  overflow-y: auto !important;
+}
+
+/* Consistent interactive cursors & keyboard focus visibility */
+@layer base {
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--af-accent);
+    outline-offset: 1px;
+  }
+}
