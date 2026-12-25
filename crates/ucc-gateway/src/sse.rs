@@ -661,35 +661,32 @@ impl GatewayClient {
                     };
 
                     for frame in parser.push_str(&valid_chunk) {
-                        match parse_anthropic_sse_frame(&frame)? {
-                            Some(ev) => {
-                                if let AnthropicStreamEvent::Error { ref error } = ev {
-                                    let msg = error
-                                        .get("message")
-                                        .and_then(|v| v.as_str())
-                                        .map(ToOwned::to_owned)
-                                        .unwrap_or_else(|| error.to_string());
-                                    if !committed && !is_last_attempt {
-                                        stream_err = Some(UccError::Gateway {
-                                            status: None,
-                                            code: Some("stream_error".to_string()),
-                                            message: msg,
-                                        });
-                                        break;
-                                    }
-                                    on_event(ev);
-                                    return Err(UccError::Gateway {
+                        if let Some(ev) = parse_anthropic_sse_frame(&frame)? {
+                            if let AnthropicStreamEvent::Error { ref error } = ev {
+                                let msg = error
+                                    .get("message")
+                                    .and_then(|v| v.as_str())
+                                    .map(ToOwned::to_owned)
+                                    .unwrap_or_else(|| error.to_string());
+                                if !committed && !is_last_attempt {
+                                    stream_err = Some(UccError::Gateway {
                                         status: None,
                                         code: Some("stream_error".to_string()),
                                         message: msg,
                                     });
-                                }
-                                if !matches!(ev, AnthropicStreamEvent::Ping) {
-                                    committed = true;
+                                    break;
                                 }
                                 on_event(ev);
+                                return Err(UccError::Gateway {
+                                    status: None,
+                                    code: Some("stream_error".to_string()),
+                                    message: msg,
+                                });
                             }
-                            None => {}
+                            if !matches!(ev, AnthropicStreamEvent::Ping) {
+                                committed = true;
+                            }
+                            on_event(ev);
                         }
                     }
                     if stream_err.is_some() {

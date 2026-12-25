@@ -89,7 +89,7 @@ fn load_skills_dir(out: &mut Vec<SkillDef>, dir: &Path, scope: &str) {
             body,
         });
     }
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
 }
 
 fn load_commands_dir(out: &mut Vec<SlashCommandDef>, dir: &Path, scope: &str) {

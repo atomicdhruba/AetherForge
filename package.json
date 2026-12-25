@@ -5,6 +5,26 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "homepage": "https://github.com/atomicdhruba/AetherForge",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/atomicdhruba/AetherForge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/atomicdhruba/AetherForge/issues"
+  },
+  "keywords": [
+    "ai",
+    "coding-agent",
+    "ide",
+    "tauri",
+    "rust",
+    "react",
+    "freellm",
+    "llm-gateway",
+    "mcp",
+    "claude-code"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

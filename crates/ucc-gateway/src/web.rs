@@ -496,7 +496,7 @@ impl GatewayClient {
         if !matches!(self.config().mode, ucc_core::GatewayMode::BuiltIn) {
             let mcp_args = serde_json::json!({
                 "query": query,
-                "max_results": (max_results.max(5)).min(20),
+                "max_results": max_results.clamp(5, 20),
                 "topic": "general"
             });
             if let Ok(val) = self.call_gateway_mcp_tool("web_search", mcp_args).await {

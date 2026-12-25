@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a reproducible bug in AetherForge
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Never paste real API keys, `.encryption-key` files, or private databases.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open AetherForge
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AetherForge version / commit
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected area
+      options:
+        - Built-in FreeLLM Engine / Vault
+        - Agent Loop / Native Tools
+        - Model Picker / Composer / Attachments
+        - Workbench UI / Terminal / Diffs
+        - Claude Code CLI / MCP / Hooks
+        - Headless Browser / LSP / AST
+        - Build / Packaging
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or error text (redacted)
+      render: shell

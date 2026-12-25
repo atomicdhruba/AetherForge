@@ -156,7 +156,7 @@ pub(crate) fn build_fusion_update_payload(cfg: &FusionConfig) -> Value {
         .and_then(|r| r.get("k"))
         .and_then(|v| v.as_u64())
         .filter(|&n| n >= 1)
-        .unwrap_or_else(|| if models.is_empty() { 4 } else { models.len() as u64 });
+        .unwrap_or(if models.is_empty() { 4 } else { models.len() as u64 });
 
     let strategy = raw_cfg
         .and_then(|r| r.get("strategy"))
@@ -792,10 +792,12 @@ impl GatewayClient {
                 })?;
 
             let status = resp.status().as_u16();
-            if status == 403 && attempt == 0 && self.config().auto_enable_mcp {
-                if self.set_mcp_enabled(true).await.is_ok() {
-                    continue;
-                }
+            if status == 403
+                && attempt == 0
+                && self.config().auto_enable_mcp
+                && self.set_mcp_enabled(true).await.is_ok()
+            {
+                continue;
             }
             let text = resp.text().await.unwrap_or_default();
             if !(200..300).contains(&status) {

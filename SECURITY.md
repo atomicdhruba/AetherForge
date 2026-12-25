@@ -2,18 +2,19 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in **AetherForge**, please report it responsibly rather than opening a public issue:
+If you discover a security vulnerability in **AetherForge**, please report it privately rather than opening a public issue:
 
-1. Use GitHub's **Private Vulnerability Reporting** feature on the repository's **Security** tab (preferred).
-2. Include clear reproduction steps, the affected component (e.g., `ucc-core`, `ucc-gateway`, `ucc-tools`, `ucc-agent`, `src-tauri`, or `src/`), and potential impact.
+1. Open a private security advisory at [`https://github.com/atomicdhruba/AetherForge/security/advisories/new`](https://github.com/atomicdhruba/AetherForge/security/advisories/new).
+2. Include reproduction steps, the affected component (`ucc-core`, `ucc-gateway`, `ucc-tools`, `ucc-agent`, `src-tauri`, or `src/`), and potential impact.
 3. Do **not** attach real API keys, `.encryption-key` files, or private `ucc.db` / `freeapi.db` databases.
 
 ## Security Model & Boundaries
 
-AetherForge is designed as a **local-first desktop workbench**:
+AetherForge is built as a **local-first desktop workbench**:
 
-- **Encrypted Key Vault (`crates/ucc-core/src/vault.rs`)**: Provider API keys are encrypted at rest using **AES-256-GCM** with a random 32-byte key stored in `.encryption-key` inside the user's app data directory (`%APPDATA%\AetherForge` on Windows, `~/.aetherforge` on Linux/macOS). Compatible with both 12-byte GCM IVs and 16-byte IVs. On Unix systems, `.encryption-key` is created with `0o600` file permissions.
-- **Loopback-Only Embedded Server (`crates/ucc-gateway/src/embedded_server.rs`)**: The built-in HTTP server binds strictly to `127.0.0.1` (default port `31415`, fallback to an ephemeral loopback port if occupied). Inference endpoints under `/v1/*` enforce app token authentication and **fail closed (`401`)** when no enabled `app_api_keys` exist. CORS responses restrict allowed origins strictly to `localhost`, `127.0.0.1`, and `tauri.localhost` (`http`/`https`/`tauri` schemes with `Vary: origin`), never wildcard `*`.
+- **Encrypted Key Vault (`crates/ucc-core/src/vault.rs`)**: Provider API keys are encrypted at rest with **AES-256-GCM** using a random 32-byte key stored in `.encryption-key` inside the user's app data directory (`%APPDATA%\AetherForge` on Windows, `~/.aetherforge` on Linux/macOS). Compatible with both 12-byte GCM IVs and 16-byte IVs. On Unix systems, `.encryption-key` is created with `0o600` file permissions.
+- **UI Secret Masking & Reveal Guard (`src/components/FreeLlmHub.tsx`)**: Revealed provider keys automatically re-mask after **15 seconds**, revealed secret state is cleared immediately on window blur, visibility change, or tab switch, and copying a key writes to the clipboard while keeping it masked on screen. Closing or cancelling the Add/Edit Key dialog wipes in-memory secret input state.
+- **Loopback-Only Embedded Server (`crates/ucc-gateway/src/embedded_server.rs`)**: Binds strictly to `127.0.0.1` (default port `31415`, ephemeral loopback fallback if occupied). Inference endpoints under `/v1/*` enforce app token authentication and **fail closed (`401`)** when no enabled `app_api_keys` exist. CORS responses allow only `localhost`, `127.0.0.1`, and `tauri.localhost` (`http`/`https`/`tauri` schemes with `Vary: origin`), never wildcard `*`.
 - **Workspace Path Guards (`crates/ucc-tools/src/checkpoint.rs`)**: File reads, writes, edits, diffs, and checkpoint rollbacks normalize and canonicalize the target path and its deepest existing ancestor to prevent `..` traversal, symlinks, and Windows directory junctions from escaping the active workspace root.
 - **Memory File Restrictions (`crates/ucc-tools/src/fs_tools.rs`)**: `save_claude_md` permits writing only `CLAUDE.md`, `CLAUDE.local.md`, or `AGENTS.md` inside the canonical workspace root, or the user's canonical `~/.claude/CLAUDE.md`.
 - **Process Tree Isolation (`crates/ucc-tools/src/shell_tools.rs`)**: On Windows, shell and background commands run inside a Job Object configured with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so timeouts and kills terminate child process trees. Optional `Docker` and `Wsl` sandbox modes are also supported.

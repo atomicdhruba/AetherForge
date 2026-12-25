@@ -587,11 +587,7 @@ fn process_stream_json_line(
                     result.assistant_text = r_text.to_string();
                 }
             }
-            let stop_reason = if result.is_error {
-                Some(StopReason::EndTurn)
-            } else {
-                Some(StopReason::EndTurn)
-            };
+            let stop_reason = Some(StopReason::EndTurn);
             on_event(AgentEvent::MessageDelta {
                 session_id: cfg.session_id.clone(),
                 run_id: cfg.run_id.clone(),

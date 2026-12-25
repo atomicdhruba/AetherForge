@@ -264,6 +264,24 @@ CREATE INDEX IF NOT EXISTS idx_vault_keys_platform ON vault_keys(platform, enabl
 CREATE INDEX IF NOT EXISTS idx_vault_models_platform ON vault_models(platform, enabled, priority);
 "#;
 
+/// Stored semantic chunk row: `(file_path, start_line, end_line, symbol_name, content, embedding)`.
+pub type SemanticChunkRow = (String, u32, u32, String, String, Vec<f32>);
+
+type VaultKeyExistingRow = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    bool,
+    i32,
+    String,
+    Option<String>,
+    Option<String>,
+    String,
+);
+
 #[derive(Clone)]
 pub struct UccStore {
     conn: Arc<Mutex<Connection>>,
@@ -909,6 +927,7 @@ impl UccStore {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn append_turn(
         &self,
         session_id: &str,
@@ -1447,7 +1466,7 @@ impl UccStore {
     pub fn upsert_semantic_chunks(
         &self,
         workspace_path: &str,
-        chunks: &[(String, u32, u32, String, String, Vec<f32>)],
+        chunks: &[SemanticChunkRow],
     ) -> Result<()> {
         let mut conn = self.lock()?;
         let tx = conn.transaction()?;
@@ -1481,10 +1500,7 @@ impl UccStore {
     }
 
     /// Lists all persisted semantic code chunks for a workspace.
-    pub fn list_semantic_chunks(
-        &self,
-        workspace_path: &str,
-    ) -> Result<Vec<(String, u32, u32, String, String, Vec<f32>)>> {
+    pub fn list_semantic_chunks(&self, workspace_path: &str) -> Result<Vec<SemanticChunkRow>> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
             "SELECT file_path, start_line, end_line, symbol_name, content, embedding_blob
@@ -1639,7 +1655,7 @@ impl UccStore {
         let conn = self.lock()?;
 
         if let Some(existing_id) = req.id.as_deref().filter(|s| !s.trim().is_empty()) {
-            let existing: Option<(String, String, String, String, String, Option<String>, bool, i32, String, Option<String>, Option<String>, String)> = conn
+            let existing: Option<VaultKeyExistingRow> = conn
                 .query_row(
                     "SELECT label, encrypted_key, iv, auth_tag, platform, base_url,
                             enabled, priority, status, last_error, last_checked_at, created_at
@@ -2364,8 +2380,10 @@ fn encode_f32_vec(values: &[f32]) -> Vec<u8> {
 
 fn decode_f32_vec(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
-        .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| f32::from_le_bytes(*chunk))
         .collect()
 }
 

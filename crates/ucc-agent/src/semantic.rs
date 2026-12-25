@@ -310,9 +310,9 @@ pub async fn semantic_index_workspace_impl(
         .collect();
     let (embeddings, used_model) = embed_texts_with_fallback(runtime, &inputs, embedding_model).await;
 
-    let rows: Vec<(String, u32, u32, String, String, Vec<f32>)> = chunks
+    let rows: Vec<ucc_core::store::SemanticChunkRow> = chunks
         .into_iter()
-        .zip(embeddings.into_iter())
+        .zip(embeddings)
         .map(|(c, emb)| {
             (
                 c.file_path,
@@ -401,7 +401,7 @@ pub async fn semantic_search_workspace_impl(
         }
     };
 
-    let mut scored: Vec<(f32, (String, u32, u32, String, String, Vec<f32>))> = stored
+    let mut scored: Vec<(f32, ucc_core::store::SemanticChunkRow)> = stored
         .into_iter()
         .map(|row| {
             let sim = cosine_similarity(&query_vec, &row.5);
@@ -411,7 +411,7 @@ pub async fn semantic_search_workspace_impl(
     scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
 
     let candidate_count = (top_k.saturating_mul(3)).max(20).min(scored.len());
-    let mut candidates: Vec<(f32, (String, u32, u32, String, String, Vec<f32>))> =
+    let mut candidates: Vec<(f32, ucc_core::store::SemanticChunkRow)> =
         scored.into_iter().take(candidate_count).collect();
 
     if rerank_model.is_some() || candidates.len() > top_k {
@@ -459,11 +459,11 @@ pub async fn semantic_search_workspace_impl(
 
 fn local_hash_rank(
     query: &str,
-    stored: Vec<(String, u32, u32, String, String, Vec<f32>)>,
+    stored: Vec<ucc_core::store::SemanticChunkRow>,
     top_k: usize,
 ) -> Vec<EmbeddingChunkHit> {
     let q = local_hash_embedding(query);
-    let mut scored: Vec<(f32, (String, u32, u32, String, String, Vec<f32>))> = stored
+    let mut scored: Vec<(f32, ucc_core::store::SemanticChunkRow)> = stored
         .into_iter()
         .map(|row| {
             let doc_vec = local_hash_embedding(&format!("{}\n{}\n{}", row.0, row.3, row.4));

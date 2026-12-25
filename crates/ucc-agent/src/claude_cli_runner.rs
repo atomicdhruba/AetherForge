@@ -109,7 +109,7 @@ async fn handle_hook_connection(
     runtime: &AgentRuntime,
     session_id: &str,
     run_id: &str,
-    workspace: &PathBuf,
+    workspace: &std::path::Path,
     permission_mode: PermissionMode,
     cancel: &CancelToken,
     on_event: &(dyn Fn(AgentEvent) + Send + Sync),

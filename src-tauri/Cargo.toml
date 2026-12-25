@@ -3,7 +3,10 @@ name = "aetherforge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "AetherForge — native Tauri v2 desktop IDE & Built-in FreeLLM Engine"
+keywords = ["ai", "coding-agent", "ide", "tauri", "freellm"]
+categories = ["development-tools"]
 
 [lib]
 name = "aetherforge_lib"

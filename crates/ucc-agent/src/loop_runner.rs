@@ -1674,6 +1674,7 @@ fn build_compact_repo_map_snippet(runtime: &AgentRuntime, workspace: &Path) -> O
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn assemble_system_prompt(
     session: &ucc_core::Session,
     workspace: &Path,

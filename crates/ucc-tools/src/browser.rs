@@ -387,7 +387,9 @@ impl BrowserManager {
                     &mut network_errors,
                 )
                 .await;
-                if r.is_ok() {
+                if let Err(err) = r {
+                    Err(err)
+                } else {
                     let settle_ms = req.timeout_ms.unwrap_or(450).min(10_000);
                     wait_for_load_and_settle(&ws_url, cmd_id + 1, settle_ms).await;
                     if let Some(ref mut s) = *self.state.lock().await {
@@ -398,8 +400,6 @@ impl BrowserManager {
                         snap.url = Some(url);
                     }
                     Ok(snap)
-                } else {
-                    Err(r.unwrap_err())
                 }
             }
             "snapshot" => collect_snapshot(&ws_url, cmd_id).await,
@@ -1262,18 +1262,18 @@ async fn cdp_call(
                             }
                         }
                     }
-                    Some("Network.loadingFailed") => {
-                        if network_errors.len() < MAX_STORED_ERRORS {
-                            let err_text = val
-                                .pointer("/params/errorText")
-                                .and_then(Value::as_str)
-                                .unwrap_or("loadingFailed");
-                            let kind = val
-                                .pointer("/params/type")
-                                .and_then(Value::as_str)
-                                .unwrap_or("Resource");
-                            network_errors.push(format!("{kind} failed: {err_text}"));
-                        }
+                    Some("Network.loadingFailed")
+                        if network_errors.len() < MAX_STORED_ERRORS =>
+                    {
+                        let err_text = val
+                            .pointer("/params/errorText")
+                            .and_then(Value::as_str)
+                            .unwrap_or("loadingFailed");
+                        let kind = val
+                            .pointer("/params/type")
+                            .and_then(Value::as_str)
+                            .unwrap_or("Resource");
+                        network_errors.push(format!("{kind} failed: {err_text}"));
                     }
                     _ => {}
                 }

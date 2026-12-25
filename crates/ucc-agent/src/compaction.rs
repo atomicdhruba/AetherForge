@@ -12,7 +12,7 @@ use crate::{hooks_runner, AgentRuntime};
 
 /// Rough token estimate (~4 chars/token) for a slice of text.
 pub fn estimate_text_tokens(text: &str) -> u64 {
-    ((text.chars().count() as u64) + 3) / 4
+    (text.chars().count() as u64).div_ceil(4)
 }
 
 /// Estimates token count across a slice of `ContentBlock`s.
@@ -192,10 +192,8 @@ fn fallback_deterministic_summary(turns: &[&Turn]) -> String {
                                 last_assistant = text.chars().take(240).collect();
                             }
                         }
-                        ContentBlock::ToolUse { name, .. } => {
-                            if !tool_names.contains(name) {
-                                tool_names.push(name.clone());
-                            }
+                        ContentBlock::ToolUse { name, .. } if !tool_names.contains(name) => {
+                            tool_names.push(name.clone());
                         }
                         _ => {}
                     }

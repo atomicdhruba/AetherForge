@@ -340,6 +340,7 @@ pub fn builtin_model_quota_metadata(platform: &str, model_id: &str) -> BuiltinMo
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn starter_model(
     platform: &str,
     model_id: &str,

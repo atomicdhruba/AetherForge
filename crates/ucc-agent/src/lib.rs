@@ -367,7 +367,11 @@ mod tests {
         (format!("http://127.0.0.1:{}", addr.port()), handle)
     }
 
-    fn make_session(store: &UccStore, ws: &PathBuf, mode: PermissionMode) -> ucc_core::Session {
+    fn make_session(
+        store: &UccStore,
+        ws: &std::path::Path,
+        mode: PermissionMode,
+    ) -> ucc_core::Session {
         store
             .create_session(CreateSessionRequest {
                 title: Some("Test".into()),
