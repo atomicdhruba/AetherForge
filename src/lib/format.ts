@@ -17,35 +17,40 @@ export const PERMISSION_MODE_OPTIONS: PermissionModeOption[] = [
     label: "Default (Ask)",
     shortLabel: "Default",
     description: "Prompt before edits, shell commands, and risky tools.",
-    colorClass: "text-zinc-300 border-zinc-700 bg-zinc-800/70",
+    colorClass:
+      "border-slate-200 bg-slate-50 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200",
   },
   {
     value: "accept_edits",
     label: "Accept Edits",
     shortLabel: "AcceptEdits",
     description: "Auto-approve file edits; still prompt on shell/destructive ops.",
-    colorClass: "text-sky-300 border-sky-500/40 bg-sky-500/10",
+    colorClass:
+      "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:text-sky-300",
   },
   {
     value: "plan",
     label: "Plan Mode",
     shortLabel: "Plan",
     description: "Read-only exploration and planning before making changes.",
-    colorClass: "text-violet-300 border-violet-500/40 bg-violet-500/10",
+    colorClass:
+      "border-violet-500/40 bg-violet-500/12 text-violet-700 dark:border-violet-400/35 dark:text-violet-300",
   },
   {
     value: "auto",
     label: "Auto",
     shortLabel: "Auto",
     description: "Smart policy auto-approval for safe workspace operations.",
-    colorClass: "text-emerald-300 border-emerald-500/40 bg-emerald-500/10",
+    colorClass:
+      "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300",
   },
   {
     value: "bypass_permissions",
     label: "Bypass All",
     shortLabel: "Bypass",
     description: "Skip permission prompts entirely. Use with caution.",
-    colorClass: "text-amber-300 border-amber-500/50 bg-amber-500/15",
+    colorClass:
+      "border-rose-500/45 bg-rose-500/12 text-rose-700 dark:border-rose-400/40 dark:text-rose-300",
   },
 ];
 

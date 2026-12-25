@@ -20,6 +20,7 @@ AetherForge is designed as a **local-first desktop workbench**:
 - **SSRF Protection (`crates/ucc-gateway/src/web.rs`)**: Outbound `web_fetch` restricts schemes to `http`/`https` and validates DNS resolution against loopback, private, and link-local IP ranges.
 - **Headless Browser Constraints (`crates/ucc-tools/src/browser.rs`)**: The CDP browser tool restricts navigation to `http://`, `https://`, and `about:` URLs and launches a temporary isolated `--user-data-dir` on a loopback debugging port.
 - **Tauri CSP (`src-tauri/tauri.conf.json`)**: Restricts script execution to `'self'` and limits network connections to `'self'`, Tauri IPC, and loopback (`127.0.0.1` / `localhost`) endpoints.
+- **Attachment & Clipboard Limits (`src-tauri/src/attachments.rs`)**: `read_local_attachment_paths` and `read_clipboard_attachments` cap each batch at `12` regular files (skipping directories and missing paths), enforce a `15 MiB` image limit, truncate UTF-8 text attachments at `512 KiB`, and return safe metadata-only summaries for binary non-image files.
 
 ## Safe Usage Checklist
 

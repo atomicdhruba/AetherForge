@@ -1,4 +1,4 @@
-//! Complete Tauri v2 IPC command surface mirroring `src/lib/ipc.ts` 1:1 (122 commands).
+//! Complete Tauri v2 IPC command surface mirroring `src/lib/ipc.ts` 1:1 (124 commands).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -1358,4 +1358,21 @@ pub fn toggle_fullscreen(window: tauri::Window) -> Result<bool, String> {
     let next = !window.is_fullscreen().map_err(|e| e.to_string())?;
     window.set_fullscreen(next).map_err(|e| e.to_string())?;
     Ok(next)
+}
+
+// ============================================================================
+// Native Clipboard & Drag-Drop Attachments (2)
+// ============================================================================
+
+#[tauri::command]
+pub fn read_local_attachment_paths(
+    paths: Vec<String>,
+) -> Result<Vec<crate::attachments::LocalAttachmentPayload>, String> {
+    crate::attachments::read_local_attachment_paths_impl(&paths)
+}
+
+#[tauri::command]
+pub fn read_clipboard_attachments(
+) -> Result<Vec<crate::attachments::LocalAttachmentPayload>, String> {
+    crate::attachments::read_clipboard_attachments_impl()
 }

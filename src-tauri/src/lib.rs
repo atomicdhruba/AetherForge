@@ -1,3 +1,4 @@
+mod attachments;
 mod commands;
 
 use std::sync::{Arc, Mutex, RwLock};
@@ -428,6 +429,9 @@ pub fn run() {
             // Wave L: Native Window Fullscreen Controls (2)
             commands::get_fullscreen,
             commands::toggle_fullscreen,
+            // Wave N: Native Clipboard & File Attachments (2)
+            commands::read_local_attachment_paths,
+            commands::read_clipboard_attachments,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AetherForge");

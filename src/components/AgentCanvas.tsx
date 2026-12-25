@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AlertTriangle,
   ArrowUp,
@@ -33,6 +34,7 @@ import type {
   ContentBlock,
   FileTreeEntry,
   ImageSource,
+  LocalAttachmentPayload,
   ModelInfo,
   PermissionDecision,
   PermissionMode,
@@ -62,7 +64,11 @@ import {
   riskBadgeMeta,
   toRelativePath,
 } from "../lib/format";
-import { pickAttachmentFiles } from "../lib/ipc";
+import {
+  ipc,
+  isTauriRuntime,
+  pickAttachmentFiles,
+} from "../lib/ipc";
 import { DiffViewer } from "./DiffViewer";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { ToolCard, WebSearchResultCard } from "./ToolCard";
@@ -899,6 +905,171 @@ function PermissionBanner({
 // Power Composer
 // ============================================================================
 
+const MAX_TEXT_ATTACHMENT_BYTES = 512 * 1024;
+const MAX_IMAGE_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+
+const IMAGE_EXT_MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  ico: "image/x-icon",
+  avif: "image/avif",
+};
+
+const STANDARD_IMAGE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+function inferImageMime(name: string, rawMime: string): string | null {
+  const mime = (rawMime || "").trim().toLowerCase();
+  if (mime.startsWith("image/")) return mime;
+  const ext = name.split(".").pop()?.toLowerCase() || "";
+  return IMAGE_EXT_MIME[ext] ?? null;
+}
+
+async function convertImageToPngIfNeeded(
+  dataUrl: string,
+  mime: string,
+): Promise<{ mediaType: string; base64: string; previewUrl: string }> {
+  const fallbackBase64 = dataUrl.split(",")[1] || "";
+  if (STANDARD_IMAGE_MIMES.has(mime)) {
+    return { mediaType: mime, base64: fallbackBase64, previewUrl: dataUrl };
+  }
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = dataUrl;
+    });
+    const w = img.naturalWidth || img.width || 1;
+    const h = img.naturalHeight || img.height || 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(img, 0, 0, w, h);
+    const pngUrl = canvas.toDataURL("image/png");
+    const pngBase64 = pngUrl.split(",")[1] || fallbackBase64;
+    return { mediaType: "image/png", base64: pngBase64, previewUrl: pngUrl };
+  } catch {
+    return { mediaType: mime, base64: fallbackBase64, previewUrl: dataUrl };
+  }
+}
+
+async function fileToDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("Read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function filesToComposerAttachments(files: File[]): Promise<ComposerAttachment[]> {
+  const loaded: ComposerAttachment[] = [];
+  for (const file of files.slice(0, 12)) {
+    const name = file.name || "pasted-file";
+    const imgMime = inferImageMime(name, file.type);
+    if (imgMime && file.size <= MAX_IMAGE_ATTACHMENT_BYTES) {
+      const rawUrl = await fileToDataUrl(file);
+      const norm = await convertImageToPngIfNeeded(rawUrl, imgMime);
+      if (norm.base64) {
+        loaded.push({
+          id: randomId("att"),
+          name:
+            norm.mediaType === "image/png" &&
+            imgMime !== "image/png" &&
+            !name.toLowerCase().endsWith(".png")
+              ? `${name.replace(/\.[^.]+$/, "")}.png`
+              : name,
+          kind: "image",
+          mediaType: norm.mediaType,
+          data: norm.base64,
+          sizeBytes: file.size,
+          previewUrl: norm.previewUrl,
+        });
+        continue;
+      }
+    }
+
+    const slice = file.slice(0, MAX_TEXT_ATTACHMENT_BYTES);
+    const buf = await slice.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const hasNul = bytes.includes(0);
+    let text: string | null = null;
+    if (!hasNul) {
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        text = null;
+      }
+    }
+    if (text !== null) {
+      const truncated =
+        file.size > MAX_TEXT_ATTACHMENT_BYTES ? "\n...[truncated at 512 KiB]" : "";
+      loaded.push({
+        id: randomId("att"),
+        name,
+        kind: "document",
+        mediaType: file.type && file.type.startsWith("text/") ? file.type : "text/plain",
+        data: `${text}${truncated}`,
+        sizeBytes: file.size,
+      });
+    } else {
+      loaded.push({
+        id: randomId("att"),
+        name,
+        kind: "document",
+        mediaType: "text/plain",
+        data: `[Binary file attached: ${name} (${file.type || "application/octet-stream"}, ${formatBytes(file.size)})]`,
+        sizeBytes: file.size,
+      });
+    }
+  }
+  return loaded;
+}
+
+async function payloadsToComposerAttachments(
+  payloads: LocalAttachmentPayload[],
+): Promise<ComposerAttachment[]> {
+  const loaded: ComposerAttachment[] = [];
+  for (const p of payloads) {
+    if (p.kind === "image") {
+      const mime = (p.mediaType || "image/png").toLowerCase();
+      const rawUrl = `data:${mime};base64,${p.data}`;
+      const norm = await convertImageToPngIfNeeded(rawUrl, mime);
+      loaded.push({
+        id: randomId("att"),
+        name: p.name,
+        kind: "image",
+        mediaType: norm.mediaType,
+        data: norm.base64,
+        sizeBytes: p.sizeBytes,
+        previewUrl: norm.previewUrl,
+      });
+    } else {
+      loaded.push({
+        id: randomId("att"),
+        name: p.name,
+        kind: "document",
+        mediaType: p.mediaType || "text/plain",
+        data: p.data,
+        sizeBytes: p.sizeBytes,
+      });
+    }
+  }
+  return loaded;
+}
+
 function PowerComposer({
   composerDraft,
   onChangeComposerDraft,
@@ -931,6 +1102,8 @@ function PowerComposer({
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState("");
   const [showUnkeyedModels, setShowUnkeyedModels] = useState(false);
+  const [collapsedModelGroups, setCollapsedModelGroups] = useState<Record<string, boolean>>({});
+  const [isDragOver, setIsDragOver] = useState(false);
   const [autocompleteIdx, setAutocompleteIdx] = useState(0);
   const [dismissedDraft, setDismissedDraft] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -944,6 +1117,46 @@ function PowerComposer({
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  // Listen for native OS file drops via Tauri v2 window drag-drop events
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWindow()
+      .onDragDropEvent((event) => {
+        if (!alive) return;
+        const p = event.payload;
+        if (p.type === "enter" || p.type === "over") {
+          setIsDragOver(true);
+        } else if (p.type === "leave") {
+          setIsDragOver(false);
+        } else if (p.type === "drop") {
+          setIsDragOver(false);
+          if (p.paths && p.paths.length > 0) {
+            void ipc
+              .readLocalAttachmentPaths(p.paths)
+              .then(payloadsToComposerAttachments)
+              .then((items) => {
+                if (items.length > 0) {
+                  setAttachments((prev) => [...prev, ...items]);
+                  textareaRef.current?.focus();
+                }
+              })
+              .catch(() => {});
+          }
+        }
+      })
+      .then((fn) => {
+        if (alive) unlisten = fn;
+        else fn();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unlisten?.();
+    };
   }, []);
 
   // Auto-resize textarea
@@ -1024,41 +1237,112 @@ function PowerComposer({
 
   const handleAttach = async () => {
     const files = await pickAttachmentFiles();
-    if (!files) return;
-    const loaded: ComposerAttachment[] = [];
-    for (const file of files) {
-      if (file.type.startsWith("image/")) {
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => {
-            const str = String(r.result || "");
-            resolve(str.split(",")[1] || "");
-          };
-          r.onerror = reject;
-          r.readAsDataURL(file);
-        });
-        loaded.push({
-          id: randomId("att"),
-          name: file.name,
-          kind: "image",
-          mediaType: file.type,
-          data: base64,
-          sizeBytes: file.size,
-          previewUrl: `data:${file.type};base64,${base64}`,
-        });
-      } else {
-        const text = await file.text();
-        loaded.push({
-          id: randomId("att"),
-          name: file.name,
-          kind: "document",
-          mediaType: file.type || "text/plain",
-          data: text,
-          sizeBytes: file.size,
-        });
+    if (!files || files.length === 0) return;
+    const loaded = await filesToComposerAttachments(files);
+    if (loaded.length > 0) {
+      setAttachments((prev) => [...prev, ...loaded]);
+      textareaRef.current?.focus();
+    }
+  };
+
+  const handlePaste = async (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const cd = e.clipboardData;
+    const plainText = cd?.getData("text/plain") ?? "";
+
+    // Collect deduplicated File objects from clipboardData.files and .items
+    const seen = new Set<string>();
+    const clipboardFiles: File[] = [];
+    const addFile = (f: File | null | undefined) => {
+      if (!f) return;
+      const key = `${f.name}:${f.size}:${f.type}:${f.lastModified}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      clipboardFiles.push(f);
+    };
+    if (cd?.files) {
+      for (const f of Array.from(cd.files)) addFile(f);
+    }
+    if (cd?.items) {
+      for (const item of Array.from(cd.items)) {
+        if (item.kind === "file") addFile(item.getAsFile());
       }
     }
-    setAttachments((prev) => [...prev, ...loaded]);
+
+    if (clipboardFiles.length > 0) {
+      if (!plainText) e.preventDefault();
+      const loaded = await filesToComposerAttachments(clipboardFiles);
+      if (loaded.length > 0) {
+        setAttachments((prev) => [...prev, ...loaded]);
+        textareaRef.current?.focus();
+      }
+      return;
+    }
+
+    // No web File objects and no plain text: fall back to native Win32 clipboard (CF_HDROP / PNG / CF_DIB)
+    if (!plainText) {
+      e.preventDefault();
+      let loaded: ComposerAttachment[] = [];
+      if (isTauriRuntime()) {
+        try {
+          const payloads = await ipc.readClipboardAttachments();
+          loaded = await payloadsToComposerAttachments(payloads);
+        } catch {
+          loaded = [];
+        }
+      } else if (navigator.clipboard?.read) {
+        try {
+          const items = await navigator.clipboard.read();
+          const browserFiles: File[] = [];
+          for (const item of items) {
+            const imgType = item.types.find((t) => t.startsWith("image/"));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              const ext = imgType.split("/")[1]?.replace("jpeg", "jpg") || "png";
+              browserFiles.push(
+                new File([blob], `pasted-image.${ext}`, { type: imgType }),
+              );
+            }
+          }
+          if (browserFiles.length > 0) {
+            loaded = await filesToComposerAttachments(browserFiles);
+          }
+        } catch {
+          loaded = [];
+        }
+      }
+      if (loaded.length > 0) {
+        setAttachments((prev) => [...prev, ...loaded]);
+        textareaRef.current?.focus();
+      }
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (e.dataTransfer?.types?.includes("Files")) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setIsDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.files || e.dataTransfer.files.length === 0) {
+      setIsDragOver(false);
+      return;
+    }
+    e.preventDefault();
+    setIsDragOver(false);
+    const loaded = await filesToComposerAttachments(Array.from(e.dataTransfer.files));
+    if (loaded.length > 0) {
+      setAttachments((prev) => [...prev, ...loaded]);
+      textareaRef.current?.focus();
+    }
   };
 
   const handleSubmit = async () => {
@@ -1134,9 +1418,41 @@ function PowerComposer({
     }
   };
 
-  // Searchable model picker list (pinned routing aliases + keyed FreeLLM models; unkeyed hidden by default)
+  // Searchable, grouped model picker list (Smart Routing pinned first + ALL ready providers grouped)
   const pinnedModelIds = ["auto", "opus", "sonnet", "haiku", "fusion"];
-  const { filteredModels, hiddenUnkeyedCount, selectedModelUnkeyed } = useMemo(() => {
+  const pinnedSubtitle: Record<string, string> = {
+    auto: "Smart Router · Auto",
+    opus: "Flagship Tier · Quality",
+    sonnet: "Balanced Tier · Coding",
+    haiku: "Fast Tier · Low Latency",
+    fusion: "Fusion Ensemble · Multi-Model",
+  };
+  const normalizeProviderGroup = (raw?: string): { key: string; label: string; dot: string } => {
+    const p = (raw || "").trim().toLowerCase();
+    if (p.includes("google") || p.includes("gemini")) return { key: "google", label: "Google Gemini", dot: "#3b82f6" };
+    if (p.includes("groq")) return { key: "groq", label: "Groq", dot: "#ef4444" };
+    if (p.includes("openrouter")) return { key: "openrouter", label: "OpenRouter", dot: "#10b981" };
+    if (p.includes("mistral")) return { key: "mistral", label: "Mistral AI", dot: "#f59e0b" };
+    if (p.includes("cloudflare") || p === "cf") return { key: "cloudflare", label: "Cloudflare", dot: "#f97316" };
+    if (p.includes("nvidia") || p === "nim") return { key: "nvidia", label: "NVIDIA NIM", dot: "#84cc16" };
+    if (p.includes("huggingface") || p === "hf") return { key: "huggingface", label: "Hugging Face", dot: "#eab308" };
+    if (p.includes("cohere")) return { key: "cohere", label: "Cohere", dot: "#ec4899" };
+    if (p.includes("cerebras")) return { key: "cerebras", label: "Cerebras", dot: "#8b5cf6" };
+    if (p.includes("anthropic")) return { key: "anthropic", label: "Anthropic", dot: "#d97706" };
+    if (p.includes("openai")) return { key: "openai", label: "OpenAI", dot: "#14b8a6" };
+    if (p.includes("ovh")) return { key: "ovh", label: "OVH AI", dot: "#6366f1" };
+    if (p.includes("kilo")) return { key: "kilo", label: "Kilo Gateway", dot: "#22c55e" };
+    if (p.includes("github")) return { key: "github", label: "GitHub Models", dot: "#06b6d4" };
+    if (p.includes("minimax")) return { key: "minimax", label: "MiniMax", dot: "#0ea5e9" };
+    if (p.includes("zhipu")) return { key: "zhipu", label: "Zhipu AI", dot: "#a855f7" };
+    if (p.includes("moonshot")) return { key: "moonshot", label: "Moonshot", dot: "#38bdf8" };
+    if (p.includes("sambanova")) return { key: "sambanova", label: "SambaNova", dot: "#f43f5e" };
+    if (p.includes("ollama")) return { key: "ollama", label: "Ollama", dot: "#64748b" };
+    const clean = p ? p.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Gateway";
+    return { key: p || "gateway", label: clean, dot: "#94a3b8" };
+  };
+
+  const { groupedModels, hiddenUnkeyedCount, selectedModelUnkeyed, hasModelQuery } = useMemo(() => {
     const q = modelQuery.trim().toLowerCase();
     const map = new Map<string, ModelInfo>();
     for (const m of models) map.set(m.id, m);
@@ -1164,31 +1480,98 @@ function PowerComposer({
       !q ||
       m.id.toLowerCase().includes(q) ||
       m.displayName.toLowerCase().includes(q) ||
-      (m.provider?.toLowerCase().includes(q) ?? false);
+      (m.provider?.toLowerCase().includes(q) ?? false) ||
+      (pinnedSubtitle[m.id]?.toLowerCase().includes(q) ?? false);
 
     const unkeyedCount = regulars.filter((m) => isUnkeyed(m) && !isAsyncQueue(m)).length;
 
     const eligibleRegulars = regulars.filter((m) => {
       if (isAsyncQueue(m) && !q.includes("aihorde")) return false;
       if (isUnkeyed(m) && !showUnkeyedModels) return false;
-      return true;
+      return matchQuery(m);
     });
 
-    const all = [...pinned, ...eligibleRegulars];
-    const filtered = !q ? all.slice(0, 120) : all.filter(matchQuery).slice(0, 150);
+    type ModelGroup = {
+      key: string;
+      label: string;
+      dot: string;
+      models: ModelInfo[];
+      allUnkeyed: boolean;
+      isSmart?: boolean;
+    };
+
+    const groups: ModelGroup[] = [];
+    const matchingPinned = pinned.filter(matchQuery);
+    if (matchingPinned.length > 0) {
+      groups.push({
+        key: "__smart__",
+        label: "Smart Routing",
+        dot: "#8b5cf6",
+        models: matchingPinned,
+        allUnkeyed: false,
+        isSmart: true,
+      });
+    }
+
+    const byProvider = new Map<string, ModelGroup>();
+    for (const m of eligibleRegulars) {
+      const meta = normalizeProviderGroup(m.provider);
+      let grp = byProvider.get(meta.key);
+      if (!grp) {
+        grp = {
+          key: meta.key,
+          label: meta.label,
+          dot: meta.dot,
+          models: [],
+          allUnkeyed: true,
+        };
+        byProvider.set(meta.key, grp);
+      }
+      if (m.available !== false) grp.allUnkeyed = false;
+      grp.models.push(m);
+    }
+
+    const sortedProviders = Array.from(byProvider.values()).sort((a, b) => {
+      if (a.allUnkeyed !== b.allUnkeyed) return a.allUnkeyed ? 1 : -1;
+      return a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+    });
+    groups.push(...sortedProviders);
 
     const selectedEntry = !pinnedModelIds.includes(selectedModel)
       ? map.get(selectedModel)
       : undefined;
     return {
-      filteredModels: filtered,
+      groupedModels: groups,
       hiddenUnkeyedCount: unkeyedCount,
       selectedModelUnkeyed: Boolean(selectedEntry && selectedEntry.available === false),
+      hasModelQuery: Boolean(q),
     };
   }, [models, modelQuery, selectedModel, showUnkeyedModels]);
 
   const activePermOpt =
     PERMISSION_MODE_OPTIONS.find((p) => p.value === permissionMode) ?? PERMISSION_MODE_OPTIONS[0];
+  const isAutoModel = selectedModel === "auto";
+  const thinkingPillClass =
+    thinkingEffort === "off"
+      ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-violet-500/35 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300"
+      : thinkingEffort === "low"
+        ? "border-indigo-500/35 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/35 dark:text-indigo-300"
+        : thinkingEffort === "medium"
+          ? "border-violet-500/40 bg-violet-500/14 text-violet-700 dark:border-violet-400/35 dark:text-violet-300"
+          : "border-fuchsia-500/45 bg-fuchsia-500/15 text-fuchsia-700 dark:border-fuchsia-400/40 dark:text-fuchsia-300";
+  const routingPillClass = !routingStrategy
+    ? "border-indigo-500/35 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/12 dark:text-indigo-300"
+    : routingStrategy === "priority"
+      ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:text-sky-300"
+      : routingStrategy === "balanced"
+        ? "border-teal-500/40 bg-teal-500/12 text-teal-700 dark:border-teal-400/35 dark:text-teal-300"
+        : routingStrategy === "speed"
+          ? "border-cyan-500/40 bg-cyan-500/12 text-cyan-700 dark:border-cyan-400/35 dark:text-cyan-300"
+          : routingStrategy === "quality"
+            ? "border-violet-500/40 bg-violet-500/12 text-violet-700 dark:border-violet-400/35 dark:text-violet-300"
+            : routingStrategy === "cost"
+              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300"
+              : "border-pink-500/40 bg-pink-500/12 text-pink-700 dark:border-pink-400/35 dark:text-pink-300";
 
   return (
     <div className="relative shrink-0 border-t border-slate-200 bg-slate-50/70 px-3 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
@@ -1224,7 +1607,24 @@ function PowerComposer({
         )}
 
         {/* Composer Card */}
-        <div className="af-composer-shell rounded-xl border border-slate-300 bg-white shadow-sm transition dark:border-zinc-700/90 dark:bg-zinc-900/90">
+        <div
+          onPaste={(e) => void handlePaste(e)}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={(e) => void handleDrop(e)}
+          className={`af-composer-shell relative rounded-xl border bg-white shadow-sm transition dark:bg-zinc-900/90 ${
+            isDragOver
+              ? "border-sky-500 ring-2 ring-sky-500/30 dark:border-sky-400"
+              : "border-slate-300 dark:border-zinc-700/90"
+          }`}
+        >
+          {isDragOver && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-sky-500 bg-sky-500/10 backdrop-blur-[1px]">
+              <span className="rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-sky-700 shadow-sm dark:bg-zinc-900/95 dark:text-sky-300">
+                Drop images or files to attach
+              </span>
+            </div>
+          )}
           {/* Attachments Preview */}
           {attachments.length > 0 && (
             <div className="flex flex-wrap gap-1.5 border-b border-slate-200 px-3 py-2 dark:border-zinc-800">
@@ -1240,7 +1640,7 @@ function PowerComposer({
                       className="h-5 w-5 rounded object-cover"
                     />
                   ) : (
-                    <FileText className="h-3.5 w-3.5 text-amber-400" />
+                    <FileText className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" />
                   )}
                   <span className="max-w-[140px] truncate">{att.name}</span>
                   <span className="text-[10px] text-slate-400">
@@ -1248,6 +1648,8 @@ function PowerComposer({
                   </span>
                   <button
                     type="button"
+                    aria-label="Remove attachment"
+                    title="Remove attachment"
                     onClick={() =>
                       setAttachments((prev) => prev.filter((a) => a.id !== att.id))
                     }
@@ -1271,7 +1673,7 @@ function PowerComposer({
             }}
             onKeyDown={handleKeyDown}
             rows={2}
-            placeholder="Ask anything… type / for commands, @ for files (Ctrl+Enter or Enter to send, Shift+Enter newline)"
+            placeholder="Ask anything… paste images/files, type / for commands, @ for files"
             className="w-full resize-none bg-transparent px-3.5 pb-1.5 pt-3 text-[13.5px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
           />
 
@@ -1282,7 +1684,7 @@ function PowerComposer({
               <button
                 type="button"
                 onClick={() => void handleAttach()}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-indigo-500/10 hover:text-indigo-600 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
                 title="Attach image or text document"
                 aria-label="Attach image or text document"
               >
@@ -1294,16 +1696,26 @@ function PowerComposer({
                 <button
                   type="button"
                   onClick={() => setModelPickerOpen((v) => !v)}
-                  className="inline-flex h-7 max-w-[180px] items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 font-mono text-[11px] font-medium text-slate-800 transition hover:border-slate-300 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200 dark:hover:border-zinc-600"
+                  className={`inline-flex h-7 max-w-[180px] items-center gap-1 rounded-md border px-2 font-mono text-[11px] font-medium transition ${
+                    isAutoModel
+                      ? "border-violet-500/35 bg-violet-500/10 text-violet-700 hover:border-violet-500/55 dark:border-violet-400/30 dark:bg-violet-500/12 dark:text-violet-200"
+                      : "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/55 dark:border-sky-400/30 dark:bg-sky-500/12 dark:text-sky-200"
+                  }`}
                   title={`Model: ${selectedModel} (${models.length} available)`}
                 >
-                  <Sparkles className="af-accent-text h-3 w-3 shrink-0" />
+                  <Sparkles
+                    className={`h-3 w-3 shrink-0 ${
+                      isAutoModel
+                        ? "text-violet-500 dark:text-violet-400"
+                        : "text-sky-500 dark:text-sky-400"
+                    }`}
+                  />
                   <span className="truncate">{selectedModel}</span>
                   <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
                 </button>
 
                 {modelPickerOpen && (
-                  <div className="absolute bottom-full left-0 z-50 mb-1.5 w-80 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+                  <div className="absolute bottom-full left-0 z-50 mb-1.5 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
                     <div className="border-b border-slate-200 p-2 dark:border-zinc-800">
                       <div className="relative">
                         <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -1312,73 +1724,139 @@ function PowerComposer({
                           autoFocus
                           value={modelQuery}
                           onChange={(e) => setModelQuery(e.target.value)}
-                          placeholder={`Search ${models.length} models…`}
-                          className="w-full rounded border border-slate-200 bg-slate-50 py-1 pl-7 pr-2 text-xs focus:border-[var(--af-accent)] focus:outline-none dark:border-zinc-700 dark:bg-zinc-950"
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              setModelPickerOpen(false);
+                            }
+                          }}
+                          placeholder={`Search ${models.length} models by name or provider…`}
+                          className="w-full rounded-md border border-slate-200 bg-slate-50 py-1 pl-7 pr-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                     </div>
-                    <div className="max-h-72 overflow-y-auto p-1">
-                      {filteredModels.map((m) => {
-                        const unkeyed =
-                          !pinnedModelIds.includes(m.id) && m.available === false;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => {
-                              if (unkeyed) {
-                                setModelPickerOpen(false);
-                                onOpenHubKeys?.();
-                                return;
-                              }
-                              onChangeModel(m.id);
-                              setModelPickerOpen(false);
-                            }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs ${
-                              unkeyed
-                                ? "opacity-60 hover:bg-amber-500/10"
-                                : "hover:bg-slate-100 dark:hover:bg-zinc-800"
-                            } ${
-                              selectedModel === m.id
-                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-300"
-                                : ""
-                            }`}
-                            title={
-                              unkeyed
-                                ? "No enabled API key for this provider — click to open FreeLLM Hub"
-                                : undefined
-                            }
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate font-mono text-[11px] font-medium">
-                                  {m.id}
+                    <div className="max-h-80 overflow-y-auto px-1 pb-1">
+                      {groupedModels.length === 0 ? (
+                        <div className="px-3 py-6 text-center text-xs text-slate-400 dark:text-zinc-500">
+                          No matching models found.
+                        </div>
+                      ) : (
+                        groupedModels.map((grp) => {
+                          const collapsed =
+                            !hasModelQuery &&
+                            (collapsedModelGroups[grp.key] ??
+                              (showUnkeyedModels && grp.allUnkeyed));
+                          return (
+                            <div key={grp.key} className="mb-1 last:mb-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCollapsedModelGroups((prev) => ({
+                                    ...prev,
+                                    [grp.key]: !(
+                                      prev[grp.key] ?? (showUnkeyedModels && grp.allUnkeyed)
+                                    ),
+                                  }))
+                                }
+                                className="sticky top-0 z-10 flex w-full items-center gap-1.5 rounded-md bg-white/95 px-2 py-1 text-left backdrop-blur-sm transition hover:bg-slate-100 dark:bg-zinc-900/95 dark:hover:bg-zinc-800/80"
+                              >
+                                {collapsed ? (
+                                  <ChevronRight className="h-3 w-3 shrink-0 text-slate-400 dark:text-zinc-500" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3 shrink-0 text-slate-400 dark:text-zinc-500" />
+                                )}
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{ backgroundColor: grp.dot }}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                                  {grp.label}
                                 </span>
-                                {unkeyed && (
-                                  <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-[9px] font-semibold uppercase text-amber-500">
+                                {grp.allUnkeyed && (
+                                  <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-0 text-[8.5px] font-semibold uppercase text-amber-600 dark:text-amber-400">
                                     No key
                                   </span>
                                 )}
-                              </div>
-                              <div className="truncate text-[10px] text-slate-400 dark:text-zinc-500">
-                                {m.provider || "gateway"}
-                                {m.contextWindow ? ` · ${formatTokens(m.contextWindow)}` : ""}
-                              </div>
+                                <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0 font-mono text-[9.5px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                  {grp.models.length}
+                                </span>
+                              </button>
+
+                              {!collapsed && (
+                                <div className="mt-0.5 space-y-0.5 pl-1">
+                                  {grp.models.map((m) => {
+                                    const unkeyed = !grp.isSmart && m.available === false;
+                                    const subtitle = grp.isSmart
+                                      ? pinnedSubtitle[m.id] || "Smart Router"
+                                      : [
+                                          grp.label,
+                                          m.contextWindow ? formatTokens(m.contextWindow) : "",
+                                        ]
+                                          .filter(Boolean)
+                                          .join(" · ");
+                                    return (
+                                      <button
+                                        key={`${grp.key}:${m.id}`}
+                                        type="button"
+                                        onClick={() => {
+                                          if (unkeyed) {
+                                            setModelPickerOpen(false);
+                                            onOpenHubKeys?.();
+                                            return;
+                                          }
+                                          onChangeModel(m.id);
+                                          setModelPickerOpen(false);
+                                        }}
+                                        className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition ${
+                                          selectedModel === m.id
+                                            ? grp.isSmart
+                                              ? "border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-200"
+                                              : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-200"
+                                            : unkeyed
+                                              ? "border-transparent opacity-60 hover:bg-amber-500/10"
+                                              : "border-transparent hover:bg-slate-100 dark:hover:bg-zinc-800"
+                                        }`}
+                                        title={
+                                          unkeyed
+                                            ? "No enabled API key for this provider — click to open FreeLLM Hub"
+                                            : undefined
+                                        }
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-1.5">
+                                            <span className="truncate font-mono text-[11px] font-medium">
+                                              {m.id}
+                                            </span>
+                                            {unkeyed && (
+                                              <span className="shrink-0 rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-[8.5px] font-semibold uppercase text-amber-600 dark:text-amber-400">
+                                                No key
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="truncate text-[10px] text-slate-400 dark:text-zinc-500">
+                                            {subtitle}
+                                          </div>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-1 text-slate-400">
+                                          {m.supportsVision && (
+                                            <Eye className="h-3 w-3 text-sky-500 dark:text-sky-400" aria-label="Vision" />
+                                          )}
+                                          {m.supportsTools && (
+                                            <Wrench className="h-3 w-3 text-emerald-500 dark:text-emerald-400" aria-label="Tools" />
+                                          )}
+                                          {m.supportsThinking && (
+                                            <Brain className="h-3 w-3 text-violet-500 dark:text-violet-400" aria-label="Thinking" />
+                                          )}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                            <div className="flex shrink-0 items-center gap-1 text-slate-400">
-                              {m.supportsVision && (
-                                <Eye className="h-3 w-3 text-sky-400" aria-label="Vision" />
-                              )}
-                              {m.supportsTools && (
-                                <Wrench className="h-3 w-3 text-emerald-400" aria-label="Tools" />
-                              )}
-                              {m.supportsThinking && (
-                                <Brain className="h-3 w-3 text-violet-400" aria-label="Thinking" />
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
+                          );
+                        })
+                      )}
                     </div>
                     {hiddenUnkeyedCount > 0 && (
                       <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10.5px] text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
@@ -1390,7 +1868,7 @@ function PowerComposer({
                         <button
                           type="button"
                           onClick={() => setShowUnkeyedModels((v) => !v)}
-                          className="font-medium text-sky-500 hover:underline dark:text-sky-400"
+                          className="font-medium text-sky-600 hover:underline dark:text-sky-400"
                         >
                           {showUnkeyedModels
                             ? "Hide unkeyed"
@@ -1432,12 +1910,18 @@ function PowerComposer({
                   onClick={() => onChangeBackend("native_rust")}
                   className={`inline-flex h-full items-center gap-1 px-2 transition ${
                     selectedBackend === "native_rust"
-                      ? "af-accent-soft font-medium"
+                      ? "bg-amber-500/15 font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
                       : "text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
                   }`}
                   title="Native Rust agent runtime (direct Built-in FreeLLM engine)"
                 >
-                  <Cpu className="h-3 w-3" />
+                  <Cpu
+                    className={`h-3 w-3 ${
+                      selectedBackend === "native_rust"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : ""
+                    }`}
+                  />
                   <span className="hidden sm:inline">Rust</span>
                 </button>
                 <button
@@ -1445,12 +1929,18 @@ function PowerComposer({
                   onClick={() => onChangeBackend("claude_cli")}
                   className={`inline-flex h-full items-center gap-1 border-l border-slate-200 px-2 transition dark:border-zinc-700 ${
                     selectedBackend === "claude_cli"
-                      ? "af-accent-soft font-medium"
+                      ? "bg-cyan-500/15 font-semibold text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300"
                       : "text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
                   }`}
                   title="Claude Code CLI subprocess (stream-json)"
                 >
-                  <Bot className="h-3 w-3" />
+                  <Bot
+                    className={`h-3 w-3 ${
+                      selectedBackend === "claude_cli"
+                        ? "text-cyan-600 dark:text-cyan-400"
+                        : ""
+                    }`}
+                  />
                   <span className="hidden sm:inline">CLI</span>
                 </button>
               </div>
@@ -1459,11 +1949,7 @@ function PowerComposer({
               <select
                 value={permissionMode}
                 onChange={(e) => onChangePermissionMode(e.target.value as PermissionMode)}
-                className={`h-7 rounded-md border px-2 text-[10.5px] font-medium focus:outline-none ${
-                  permissionMode === "default"
-                    ? "border-slate-200 bg-slate-50 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"
-                    : activePermOpt.colorClass
-                }`}
+                className={`h-7 rounded-md border px-2 text-[10.5px] font-medium focus:outline-none ${activePermOpt.colorClass}`}
                 title={activePermOpt.description}
               >
                 {PERMISSION_MODE_OPTIONS.map((opt) => (
@@ -1481,11 +1967,7 @@ function PowerComposer({
               <select
                 value={thinkingEffort}
                 onChange={(e) => onChangeThinkingEffort(e.target.value as ThinkingEffort)}
-                className={`h-7 rounded-md border px-1.5 text-[10.5px] font-medium focus:outline-none ${
-                  thinkingEffort !== "off"
-                    ? "border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-300"
-                    : "border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300"
-                }`}
+                className={`h-7 rounded-md border px-1.5 text-[10.5px] font-medium transition focus:outline-none ${thinkingPillClass}`}
                 title="Thinking effort budget"
               >
                 {THINKING_EFFORT_OPTIONS.map((opt) => (
@@ -1509,8 +1991,8 @@ function PowerComposer({
                 }}
                 className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-medium transition ${
                   enableWebSearch
-                    ? "af-accent-soft"
-                    : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-800 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400"
+                    ? "border-sky-500/45 bg-sky-500/15 text-sky-700 dark:border-sky-400/40 dark:bg-sky-500/15 dark:text-sky-300"
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:border-sky-500/35 hover:text-sky-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-sky-300"
                 }`}
                 title="Toggle Web Search server tool (right-click to run quick search on draft)"
                 aria-label="Toggle Web Search"
@@ -1526,8 +2008,8 @@ function PowerComposer({
                 onClick={onToggleCompression}
                 className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10.5px] font-medium transition ${
                   enableCompression
-                    ? "af-accent-soft"
-                    : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-800 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400"
+                    ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:border-emerald-500/35 hover:text-emerald-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-emerald-300"
                 }`}
                 title="Toggle per-turn prompt compression"
                 aria-label="Toggle prompt compression"
@@ -1545,7 +2027,7 @@ function PowerComposer({
                     (e.target.value || undefined) as RoutingStrategy | undefined,
                   )
                 }
-                className="h-7 rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[10.5px] font-medium text-slate-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"
+                className={`h-7 rounded-md border px-1.5 text-[10.5px] font-medium transition focus:outline-none ${routingPillClass}`}
                 title="Per-turn FreeLLMAPI routing strategy override"
               >
                 <option
@@ -1589,7 +2071,7 @@ function PowerComposer({
                       disabled={!canSend}
                       className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
                         canSend
-                          ? "af-btn-accent shadow-sm hover:brightness-105 active:scale-[0.98]"
+                          ? "af-btn-send active:scale-[0.98]"
                           : "cursor-not-allowed border border-slate-300/80 bg-slate-200/80 text-slate-400 dark:border-zinc-700/80 dark:bg-zinc-800/80 dark:text-zinc-500"
                       }`}
                       title="Send message (Enter / Ctrl+Enter)"

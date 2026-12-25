@@ -1572,3 +1572,12 @@ export interface ErrorPayload {
   code?: string;
   status?: number;
 }
+
+export interface LocalAttachmentPayload {
+  name: string;
+  kind: "image" | "document";
+  mediaType: string;
+  data: string;
+  sizeBytes: number;
+  localPath?: string | null;
+}

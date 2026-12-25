@@ -22,7 +22,7 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
   - **Search providers**: Tavily, Exa, Firecrawl, Brave Search.
   - **Custom**: OpenAI-compatible and Anthropic-compatible endpoints (local or remote).
 - **External Gateway Interop**: Also supports connecting to an existing **FreeLLMAPI Desktop** instance (`127.0.0.1:31415`, read-only DB key discovery and desktop session APIs) and/or linking with **`free-claude-code`** (`fcc-server` on `127.0.0.1:8082`) with optional cross-gateway fallback.
-- **Live Token Tracking**: Displays real-time tokens used and remaining in the command bar and FreeLLM Hub, plus per-model monthly budget tracking.
+- **Live Token Tracking & Attachments**: Displays real-time tokens used and remaining in the command bar and FreeLLM Hub, per-model monthly budget tracking, a provider-grouped model picker (`Smart Routing` + provider sections), and native clipboard `Ctrl+V` / drag-and-drop image & file attachments (including Windows Explorer `CF_HDROP`, `PNG`, and `CF_DIB` screenshots).
 
 ### Dual Mode: Standalone Chat & Coding Workbench
 - **Standalone Folderless Chat**: Click **New Chat** to start a conversation immediately with no project folder attached.
@@ -60,7 +60,7 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
 |  RightInspector (Diffs, Code Intel, Tasks, Browser, MCP, Hooks)   |
 |  BottomTerminal (xterm.js) · Settings · CommandPalette            |
 +-------------------------------+-----------------------------------+
-                                | 122 Tauri v2 IPC Commands + Events
+                                | 124 Tauri v2 IPC Commands + Events
 +-------------------------------v-----------------------------------+
 |  Tauri v2 Desktop Shell  (src-tauri/)                             |
 |  Tray icon · Native dialog · Opener · Strict CSP                  |
@@ -104,7 +104,7 @@ npm install
 # 2. Type-check and build the frontend bundle
 npm run build
 
-# 3. Run the Rust workspace tests (81 tests across 4 crates)
+# 3. Run the Rust workspace tests (84 tests across 5 crates)
 cargo test --workspace
 
 # 4. Run in development mode

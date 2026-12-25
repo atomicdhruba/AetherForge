@@ -44,6 +44,7 @@ import type {
   ImageGenResponse,
   ImportFreeLlmVaultResult,
   InterruptedRunInfo,
+  LocalAttachmentPayload,
   LspDiagnostic,
   LspServerStatus,
   McpPromptResult,
@@ -231,13 +232,11 @@ export async function pickWorkspaceDirectory(): Promise<string | null> {
 }
 
 export async function pickAttachmentFiles(): Promise<File[] | null> {
-  // Always use a native hidden file input so we get File objects with base64/text in browser & webview
+  // Use a native hidden file input with no accept filter so any image or file type can be attached
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
-    input.accept =
-      "image/*,.txt,.md,.rs,.ts,.tsx,.js,.jsx,.json,.toml,.yaml,.yml,.py,.go,.sql,.css,.html,.log,.csv";
     input.onchange = () => {
       resolve(input.files ? Array.from(input.files) : null);
     };
@@ -1543,5 +1542,17 @@ export const ipc = {
     }
     await document.documentElement.requestFullscreen?.().catch(() => {});
     return Boolean(document.fullscreenElement);
+  },
+  readClipboardAttachments: async (): Promise<LocalAttachmentPayload[]> => {
+    if (!isTauriRuntime()) return [];
+    return invoke<LocalAttachmentPayload[]>("read_clipboard_attachments");
+  },
+  readLocalAttachmentPaths: async (
+    paths: string[],
+  ): Promise<LocalAttachmentPayload[]> => {
+    if (!isTauriRuntime() || paths.length === 0) return [];
+    return invoke<LocalAttachmentPayload[]>("read_local_attachment_paths", {
+      paths,
+    });
   },
 };

@@ -84,6 +84,24 @@ pre,
   border-color: var(--af-accent-border);
   box-shadow: 0 0 0 2px var(--af-accent-soft);
 }
+.af-btn-send {
+  background: linear-gradient(135deg, #f59e0b 0%, #f97316 55%, #ec4899 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 10px -2px rgba(249, 115, 22, 0.45);
+}
+.af-btn-send:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 4px 14px -2px rgba(236, 72, 153, 0.45);
+}
+html.light .af-btn-send {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 10px -2px rgba(79, 70, 229, 0.4);
+}
+html.light .af-btn-send:hover:not(:disabled) {
+  filter: brightness(1.07);
+  box-shadow: 0 4px 14px -2px rgba(124, 58, 237, 0.45);
+}
 .af-accent-badge {
   background: linear-gradient(135deg, var(--af-accent), var(--af-secondary));
   color: var(--af-accent-fg);
