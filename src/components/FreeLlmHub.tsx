@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Brain,
@@ -71,6 +71,7 @@ const PLATFORM_COLORS: Record<string, string> = {
 };
 
 const FALLBACK_SWATCHES = ["#64748b", "#14b8a6", "#38bdf8", "#a78bfa", "#fb7185"];
+const REVEAL_AUTO_MASK_MS = 15_000;
 
 function platformColor(platform: string, idx = 0): string {
   const key = platform.trim().toLowerCase();
@@ -151,6 +152,88 @@ export function FreeLlmHub({
   const [justCreated, setJustCreated] = useState<AppApiKeyCreated | null>(null);
   const [revealedAppKeys, setRevealedAppKeys] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const secretTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const appKeyTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const clearAllRevealedSecrets = useCallback(() => {
+    for (const timer of secretTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    secretTimersRef.current.clear();
+    setRevealedSecrets({});
+  }, []);
+
+  const clearAllRevealedAppKeys = useCallback(() => {
+    for (const timer of appKeyTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    appKeyTimersRef.current.clear();
+    setRevealedAppKeys({});
+  }, []);
+
+  const clearAllRevealed = useCallback(() => {
+    clearAllRevealedSecrets();
+    clearAllRevealedAppKeys();
+  }, [clearAllRevealedSecrets, clearAllRevealedAppKeys]);
+
+  const scheduleSecretAutoMask = useCallback((id: string) => {
+    const existing = secretTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      secretTimersRef.current.delete(id);
+      setRevealedSecrets((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, REVEAL_AUTO_MASK_MS);
+    secretTimersRef.current.set(id, timer);
+  }, []);
+
+  const scheduleAppKeyAutoMask = useCallback((id: string) => {
+    const existing = appKeyTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      appKeyTimersRef.current.delete(id);
+      setRevealedAppKeys((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, REVEAL_AUTO_MASK_MS);
+    appKeyTimersRef.current.set(id, timer);
+  }, []);
+
+  // Re-mask secrets whenever switching tabs and drop one-time created key banner off App Keys tab
+  useEffect(() => {
+    clearAllRevealed();
+    if (tab !== "app_keys") {
+      setJustCreated(null);
+    }
+  }, [tab, clearAllRevealed]);
+
+  // Re-mask secrets on window blur, document hide, and unmount
+  useEffect(() => {
+    const onBlur = () => clearAllRevealed();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearAllRevealed();
+    };
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      for (const timer of secretTimersRef.current.values()) clearTimeout(timer);
+      secretTimersRef.current.clear();
+      for (const timer of appKeyTimersRef.current.values()) clearTimeout(timer);
+      appKeyTimersRef.current.clear();
+      setRevealedSecrets({});
+      setRevealedAppKeys({});
+      setJustCreated(null);
+    };
+  }, [clearAllRevealed]);
 
   const closeKeyModal = useCallback(() => {
     setModalOpen(false);
@@ -317,6 +400,11 @@ export function FreeLlmHub({
 
   const handleToggleReveal = async (id: string) => {
     if (revealedSecrets[id]) {
+      const existing = secretTimersRef.current.get(id);
+      if (existing) {
+        clearTimeout(existing);
+        secretTimersRef.current.delete(id);
+      }
       setRevealedSecrets((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -327,6 +415,7 @@ export function FreeLlmHub({
     try {
       const raw = await ipc.revealVaultKey(id);
       setRevealedSecrets((prev) => ({ ...prev, [id]: raw }));
+      scheduleSecretAutoMask(id);
     } catch (err) {
       onNotify("error", "Reveal failed", String(err));
     }
@@ -402,6 +491,11 @@ export function FreeLlmHub({
 
   const handleRevealAppKey = async (id: string) => {
     if (revealedAppKeys[id]) {
+      const existing = appKeyTimersRef.current.get(id);
+      if (existing) {
+        clearTimeout(existing);
+        appKeyTimersRef.current.delete(id);
+      }
       setRevealedAppKeys((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -412,6 +506,7 @@ export function FreeLlmHub({
     try {
       const raw = await ipc.revealAppApiKey(id);
       setRevealedAppKeys((prev) => ({ ...prev, [id]: raw }));
+      scheduleAppKeyAutoMask(id);
     } catch (err) {
       onNotify("error", "Reveal failed", String(err));
     }
@@ -887,14 +982,27 @@ export function FreeLlmHub({
                     className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs dark:border-zinc-800 dark:bg-zinc-900"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openAddKeyModal()}
-                  className="af-btn-accent inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Provider API Key</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {Object.keys(revealedSecrets).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearAllRevealedSecrets}
+                      aria-label="Hide revealed keys"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-100"
+                    >
+                      <EyeOff className="h-3.5 w-3.5" />
+                      <span>Hide revealed</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openAddKeyModal()}
+                    className="af-btn-accent inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Provider API Key</span>
+                  </button>
+                </div>
               </div>
 
               {/* Vault Keys Table */}
