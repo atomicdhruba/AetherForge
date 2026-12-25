@@ -447,7 +447,7 @@ function SessionsTab({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={ftsMode ? "Full-text search turns…" : "Search projects & sessions…"}
-              className="w-full rounded-md border border-slate-200 bg-white py-1 pl-6 pr-2 text-[11.5px] text-slate-800 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:placeholder:text-zinc-500"
+              className="w-full rounded-md border border-slate-200 bg-white py-1 pl-6 pr-2 text-[11.5px] text-slate-800 placeholder:text-slate-400 focus:border-[var(--af-accent)] focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:placeholder:text-zinc-500"
             />
           </div>
           <button
@@ -1207,7 +1207,7 @@ function FilesGitTab({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter files…"
-            className="w-full rounded border border-slate-200 bg-white py-1 pl-6 pr-2 text-[11px] focus:border-amber-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+            className="w-full rounded border border-slate-200 bg-white py-1 pl-6 pr-2 text-[11px] focus:border-[var(--af-accent)] focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
           />
         </div>
         <button
@@ -1254,7 +1254,7 @@ function FilesGitTab({
                     value={commitMsg}
                     onChange={(e) => setCommitMsg(e.target.value)}
                     placeholder="Commit message…"
-                    className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] focus:border-amber-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                    className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] focus:border-[var(--af-accent)] focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                   />
                   <button
                     type="submit"

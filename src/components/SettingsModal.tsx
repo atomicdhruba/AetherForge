@@ -331,7 +331,7 @@ export function SettingsModal({
               Built-in FreeLLM Engine &amp; Gateway
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="space-y-1">
+              <label className="min-w-0 space-y-1">
                 <span className="text-slate-500 dark:text-zinc-400">Gateway Mode</span>
                 <select
                   value={draft.gateway.mode}
@@ -341,16 +341,16 @@ export function SettingsModal({
                       gateway: { ...draft.gateway, mode: e.target.value as GatewayMode },
                     })
                   }
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-zinc-700 dark:bg-zinc-950"
                 >
-                  <option value="built_in">Built-in Rust Engine (Self-Contained — Recommended)</option>
+                  <option value="built_in">Built-in Rust Engine (Recommended)</option>
                   <option value="connect">Connect (external FreeLLMAPI Desktop)</option>
                   <option value="launch">Launch (auto-start FreeLLMAPI Desktop)</option>
                   <option value="fcc_proxy">FCC Proxy (:8082)</option>
                   <option value="direct_anthropic">Direct Anthropic API</option>
                 </select>
               </label>
-              <label className="space-y-1">
+              <label className="min-w-0 space-y-1">
                 <span className="text-slate-500 dark:text-zinc-400">Auto-Compact Window (tokens)</span>
                 <input
                   type="number"
@@ -364,7 +364,7 @@ export function SettingsModal({
                       },
                     })
                   }
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-zinc-700 dark:bg-zinc-950"
                 />
               </label>
               {draft.gateway.mode === "built_in" ? (

@@ -1,4 +1,4 @@
-//! Complete Tauri v2 IPC command surface mirroring `src/lib/ipc.ts` 1:1 (120 commands).
+//! Complete Tauri v2 IPC command surface mirroring `src/lib/ipc.ts` 1:1 (122 commands).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -1342,4 +1342,20 @@ pub async fn sync_monthly_budgets(
         usage_rows_synced,
         summary,
     })
+}
+
+// ============================================================================
+// Window State (2)
+// ============================================================================
+
+#[tauri::command]
+pub fn get_fullscreen(window: tauri::Window) -> Result<bool, String> {
+    window.is_fullscreen().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn toggle_fullscreen(window: tauri::Window) -> Result<bool, String> {
+    let next = !window.is_fullscreen().map_err(|e| e.to_string())?;
+    window.set_fullscreen(next).map_err(|e| e.to_string())?;
+    Ok(next)
 }

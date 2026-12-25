@@ -425,6 +425,9 @@ pub fn run() {
             // Wave G: Monthly Provider Token Budget & Quota Backfill (2)
             commands::get_monthly_token_budget,
             commands::sync_monthly_budgets,
+            // Wave L: Native Window Fullscreen Controls (2)
+            commands::get_fullscreen,
+            commands::toggle_fullscreen,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AetherForge");

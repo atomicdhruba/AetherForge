@@ -46,7 +46,7 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
 ### Polished Desktop UX
 - **Two Built-in Themes**: **Dark (Obsidian Amber)** and **Light (Polar Daylight)**.
 - **CodeMirror 6 Editor** (Rust, JS/TS, Python, JSON, Markdown) with One Dark theme and virtualized views (`@tanstack/react-virtual`).
-- **Keyboard-first**: Command Palette (`Ctrl+K`), sidebar toggle (`Ctrl+B`), terminal toggle (`Ctrl+J`), Escape-dismissible modals and autocomplete.
+- **Keyboard-first**: Command Palette (`Ctrl+K`), sidebar toggle (`Ctrl+B`), terminal toggle (`Ctrl+J`), fullscreen toggle (`F11`), Escape-dismissible modals and autocomplete.
 - **Crash Recovery & FTS5 Search**: SQLite WAL database (`ucc.db`, Schema v4 with `turns_fts` full-text search, `semantic_chunks`, `model_monthly_usage`, and automatic interrupted-run detection).
 
 ---
@@ -60,7 +60,7 @@ Use it either as a **standalone conversation app** (no folder required) or as a 
 |  RightInspector (Diffs, Code Intel, Tasks, Browser, MCP, Hooks)   |
 |  BottomTerminal (xterm.js) · Settings · CommandPalette            |
 +-------------------------------+-----------------------------------+
-                                | 120 Tauri v2 IPC Commands + Events
+                                | 122 Tauri v2 IPC Commands + Events
 +-------------------------------v-----------------------------------+
 |  Tauri v2 Desktop Shell  (src-tauri/)                             |
 |  Tray icon · Native dialog · Opener · Strict CSP                  |

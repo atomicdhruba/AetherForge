@@ -4,7 +4,9 @@ import {
   ChevronDown,
   FolderOpen,
   GitBranch,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   Moon,
   PanelBottom,
   PanelLeft,
@@ -65,6 +67,8 @@ interface TopCommandBarProps {
   onToggleTerminal: () => void;
   onOpenCommandPalette: () => void;
   onOpenSettings: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
   launchingGateway: boolean;
 }
 
@@ -100,6 +104,8 @@ export function TopCommandBar({
   onToggleTerminal,
   onOpenCommandPalette,
   onOpenSettings,
+  isFullscreen,
+  onToggleFullscreen,
   launchingGateway,
 }: TopCommandBarProps) {
   const [wsOpen, setWsOpen] = useState(false);
@@ -397,7 +403,9 @@ export function TopCommandBar({
             />
             {isBuiltinMode ? (
               <span className="whitespace-nowrap font-mono font-medium text-slate-800 dark:text-zinc-200">
-                Built-in Engine · {builtinStatus?.activeKeyCount ?? 0}K ·{" "}
+                <span className="hidden xl:inline">Built-in Engine · </span>
+                <span className="xl:hidden">Engine · </span>
+                {builtinStatus?.activeKeyCount ?? 0}K ·{" "}
                 {builtinStatus?.enabledModelCount ?? 0}M
               </span>
             ) : (
@@ -561,9 +569,24 @@ export function TopCommandBar({
 
         <button
           type="button"
+          onClick={onToggleFullscreen}
+          className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+          title={isFullscreen ? "Exit Fullscreen (F11)" : "Fullscreen (F11)"}
+          aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-4 w-4" />
+          ) : (
+            <Maximize2 className="h-4 w-4" />
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenSettings}
           className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
           title="Settings"
+          aria-label="Settings"
         >
           <Settings className="h-4 w-4" />
         </button>

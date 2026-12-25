@@ -80,6 +80,10 @@ pre,
   color: var(--af-accent);
   border-color: var(--af-accent-border);
 }
+.af-composer-shell:focus-within {
+  border-color: var(--af-accent-border);
+  box-shadow: 0 0 0 2px var(--af-accent-soft);
+}
 .af-accent-badge {
   background: linear-gradient(135deg, var(--af-accent), var(--af-secondary));
   color: var(--af-accent-fg);
@@ -87,8 +91,8 @@ pre,
 
 /* Crisp thin IDE scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {

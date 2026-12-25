@@ -108,6 +108,7 @@ function AppInner() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("checkpoints");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Workspace & Git
   const [workspacePath, setWorkspacePath] = useState("");
@@ -755,9 +756,39 @@ function AppInner() {
     };
   }, []);
 
+  const handleToggleFullscreen = useCallback(async () => {
+    try {
+      const next = await ipc.toggleFullscreen();
+      setIsFullscreen(next);
+    } catch (err) {
+      notify("error", "Fullscreen toggle failed", String(err));
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    const sync = () => {
+      void ipc
+        .getFullscreen()
+        .then(setIsFullscreen)
+        .catch(() => {});
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    document.addEventListener("fullscreenchange", sync);
+    return () => {
+      window.removeEventListener("resize", sync);
+      document.removeEventListener("fullscreenchange", sync);
+    };
+  }, []);
+
   // Global Keyboard Shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        void handleToggleFullscreen();
+        return;
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) {
         if (e.key === "Escape") {
@@ -781,9 +812,9 @@ function AppInner() {
         setInspectorOpen((v) => !v);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [handleToggleFullscreen]);
 
   // Resizable Splitter Helper
   const startDrag = (
@@ -1622,6 +1653,13 @@ function AppInner() {
         action: () => setTerminalOpen((v) => !v),
       },
       {
+        id: "toggle-fullscreen",
+        group: "View",
+        label: "Toggle Fullscreen",
+        hint: "F11",
+        action: () => void handleToggleFullscreen(),
+      },
+      {
         id: "open-hub",
         group: "View",
         label: "Open FreeLLM Hub (Keys, Vault & Built-in Engine)",
@@ -1778,6 +1816,7 @@ function AppInner() {
     handleCreateSession,
     handleCreateStandaloneConversation,
     handleSelectThemePreset,
+    handleToggleFullscreen,
     loadSessionBundle,
     notify,
     selectedModel,
@@ -1829,6 +1868,8 @@ function AppInner() {
         onToggleTerminal={() => setTerminalOpen((v) => !v)}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={() => void handleToggleFullscreen()}
         launchingGateway={launchingGateway}
       />
 

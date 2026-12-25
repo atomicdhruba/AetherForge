@@ -1526,4 +1526,22 @@ export const ipc = {
       usageRowsSynced: 0,
       summary: FALLBACK_MONTHLY_BUDGET,
     })),
+  getFullscreen: async (): Promise<boolean> => {
+    if (isTauriRuntime()) {
+      return invoke<boolean>("get_fullscreen");
+    }
+    return Boolean(typeof document !== "undefined" && document.fullscreenElement);
+  },
+  toggleFullscreen: async (): Promise<boolean> => {
+    if (isTauriRuntime()) {
+      return invoke<boolean>("toggle_fullscreen");
+    }
+    if (typeof document === "undefined") return false;
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+      return false;
+    }
+    await document.documentElement.requestFullscreen?.().catch(() => {});
+    return Boolean(document.fullscreenElement);
+  },
 };
